@@ -3,8 +3,13 @@
 A personal, ad-free YouTube client for Android TV / Google TV, built as a better SmartTube:
 cleaner UI, faster, and with the quality-of-life features SmartTube is missing or hides deep in settings.
 
-UI mockups (pick one home layout and one player style):
-https://claude.ai/artifact/TrGXyYBzdmHufZf63zFLSJ
+UI mockups: https://claude.ai/artifact/TrGXyYBzdmHufZf63zFLSJ
+
+## Decisions (locked in)
+- **Home:** Layout A (Cinematic) with an **expandable sidebar**: collapsed icon rail by default; pressing Left or focusing the rail expands it to a labelled panel with pinned channels, dimming the content behind it.
+- **Player:** Player B (Rich OSD + seek preview + quick toggles + queue panel).
+- **Data layer:** reuse SmartTube's MediaServiceCore, via **our own fork** so we can improve it (see section 1b).
+- **Target device:** **Amazon Fire TV** (Fire OS). Other Android TV devices are best-effort.
 
 ---
 
@@ -18,6 +23,15 @@ https://claude.ai/artifact/TrGXyYBzdmHufZf63zFLSJ
 
 Licence: SmartTube and MediaServiceCore are GPL-3.0, so ParcTube is GPL-3.0 too (fine for personal use; keep the repo private or GPL-compliant).
 
+### 1b. Improving MediaServiceCore
+We consume it as a git submodule pointing at a ParcTube fork, and merge upstream regularly so YouTube-breakage fixes keep flowing in. Our changes stay small and upstream-friendly where possible:
+- A Kotlin coroutine/Flow facade over its RxJava-style callbacks (in our app, not the fork) so the UI never blocks
+- Response caching (feed, channel, playlist pages) with TTLs, for instant cold starts
+- Parallel fetching of home shelves instead of sequential
+- Request deduplication (the same video's metadata fetched once for card, prefetch and player)
+- Trim unused code paths from our build with R8 to cut app size and startup time
+- Anything generally useful gets offered back upstream as a PR
+
 ### Stack
 - Kotlin, Jetpack **Compose for TV** (`androidx.tv:tv-material`), single-activity
 - **Media3** ExoPlayer + MediaSession (DASH/HLS, AV1/VP9/HEVC, tunneled playback where supported)
@@ -30,9 +44,9 @@ Licence: SmartTube and MediaServiceCore are GPL-3.0, so ParcTube is GPL-3.0 too 
 
 | Metric | SmartTube (rough) | ParcTube target |
 |---|---|---|
-| Cold start to focused home row | 2–4 s on Chromecast/Google TV | < 1.5 s |
+| Cold start to focused home row | 2–4 s on a Fire TV stick | < 1.5 s |
 | Video start (tap → first frame) | 1.5–3 s | < 1 s for cached manifests |
-| Home scroll | occasional jank on low-end boxes | 0 dropped frames on Chromecast HD-class devices |
+| Home scroll | occasional jank on low-end boxes | no visible jank on a Fire TV stick |
 
 How:
 - Show cached home feed instantly, refresh in background (stale-while-revalidate)
@@ -40,6 +54,14 @@ How:
 - Request thumbnails at the exact rendered size; low-res placeholder first
 - Baseline Profiles for startup and the home → player path
 - Keep the OSD and overlays lightweight composables; no full-screen recomposition on seek
+
+### Fire TV specifics
+- **No Google Play Services** on Fire OS: sign-in uses the TV device-code flow (enter a code on your phone), which MediaServiceCore already supports. No Play-dependent libraries anywhere.
+- **Low RAM** (1–2 GB on most sticks): small image caches, no heavy blur effects, keep only one player instance; test on a stick, not just an emulator.
+- **Codecs:** prefer AV1 only where the hardware decodes it (e.g. Fire TV Stick 4K Max 2nd gen); otherwise VP9/H.264. Detect via `MediaCodecList` at runtime, not by model name.
+- **Remote:** no colour buttons or number pad. Remappable actions use Menu (≡), long-press OK, long-press Back, and Rewind/Fast-forward. Fast-forward/Rewind = seek with preview; Menu in the player = Quick Settings drawer.
+- **Install/update:** sideload via ADB or the Downloader app; the in-app updater pulls APKs from this repo's GitHub releases.
+- **Launcher:** Fire TV needs a 320×180 banner and a launcher-visible `LEANBACK_LAUNCHER` intent; optional voice search via Fire TV's search intent.
 
 ## 3. Feature list
 
@@ -82,7 +104,7 @@ How:
 
 ## 4. UI direction
 
-Mockup canvas has three home layouts and two player styles:
+Chosen: **Home A + expandable sidebar** and **Player B**. All options explored on the canvas:
 
 - **Home A — Cinematic**: icon rail + "continue watching" hero + rows. Best for lean-back browsing.
 - **Home B — Sidebar + Grid**: labelled sidebar with pinned channels, filter chips, 4-column grid. Closest to SmartTube but denser and cleaner; best for subscription power users.
@@ -102,8 +124,6 @@ Shared design system: dark only, Inter + Space Grotesk, one accent colour (confi
 5. **Perf pass** — baseline profiles, macrobenchmarks, prefetch, thumbnail sizing.
 6. **QOL pass 2** — remappable buttons, settings backup, updater, profiles.
 
-## 6. Open questions for you
-1. Which home layout (A, B, C, or a mix) and which player style (A or B)?
-2. Approach B (new Compose app reusing MediaServiceCore) OK, or would you rather fork SmartTube directly?
-3. Which devices do you use (Chromecast with Google TV, Shield, Fire TV, a TV's built-in Android)? This sets the perf baseline and codec priorities.
-4. Anything from the QOL list you don't care about, or something missing?
+## 6. Open questions
+1. Which Fire TV model(s) exactly (e.g. Stick 4K Max 2nd gen, Cube, Stick Lite)? This sets min SDK, codec priorities and the perf baseline.
+2. Anything from the QOL list you don't care about, or something missing?
