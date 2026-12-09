@@ -9,7 +9,7 @@ UI mockups: https://claude.ai/artifact/TrGXyYBzdmHufZf63zFLSJ
 - **Home:** Layout A (Cinematic) with an **expandable sidebar**: collapsed icon rail by default; pressing Left or focusing the rail expands it to a labelled panel with pinned channels, dimming the content behind it.
 - **Player:** Player B (Rich OSD + seek preview + quick toggles + queue panel).
 - **Data layer:** reuse SmartTube's MediaServiceCore, via **our own fork** so we can improve it (see section 1b).
-- **Target device:** **Amazon Fire TV** (Fire OS). Other Android TV devices are best-effort.
+- **Target device:** **JVC LT-43CF810 Fire TV Edition** (43" 4K, HDR10 / HLG / Dolby Vision, 60 Hz, Fire OS). Other Fire TV / Android TV devices are best-effort.
 
 ---
 
@@ -44,9 +44,9 @@ We consume it as a git submodule pointing at a ParcTube fork, and merge upstream
 
 | Metric | SmartTube (rough) | ParcTube target |
 |---|---|---|
-| Cold start to focused home row | 2–4 s on a Fire TV stick | < 1.5 s |
+| Cold start to focused home row | 2–4 s on a budget Fire TV | < 1.5 s |
 | Video start (tap → first frame) | 1.5–3 s | < 1 s for cached manifests |
-| Home scroll | occasional jank on low-end boxes | no visible jank on a Fire TV stick |
+| Home scroll | occasional jank on low-end boxes | no visible jank on the JVC TV |
 
 How:
 - Show cached home feed instantly, refresh in background (stale-while-revalidate)
@@ -54,6 +54,11 @@ How:
 - Request thumbnails at the exact rendered size; low-res placeholder first
 - Baseline Profiles for startup and the home → player path
 - Keep the OSD and overlays lightweight composables; no full-screen recomposition on seek
+
+### Target device: JVC LT-43CF810
+- Budget TV-integrated Fire TV: reviews of this JVC line note the built-in processor struggles to keep the stock Fire TV UI smooth, so **performance on weak hardware is the #1 constraint**: every screen is profiled on this TV.
+- Chipset, RAM and exact Fire OS version aren't published: read them from the device in milestone 1 (`adb shell getprop`, `MediaCodecList` dump) and pin min SDK and codec defaults from that.
+- Panel is 4K/60: cap default quality at 2160p60 only if decode holds up, else 1080p60; HDR10/HLG passthrough when the stream offers it.
 
 ### Fire TV specifics
 - **No Google Play Services** on Fire OS: sign-in uses the TV device-code flow (enter a code on your phone), which MediaServiceCore already supports. No Play-dependent libraries anywhere.
@@ -124,6 +129,5 @@ Shared design system: dark only, Inter + Space Grotesk, one accent colour (confi
 5. **Perf pass** — baseline profiles, macrobenchmarks, prefetch, thumbnail sizing.
 6. **QOL pass 2** — remappable buttons, settings backup, updater, profiles.
 
-## 6. Open questions
-1. Which Fire TV model(s) exactly (e.g. Stick 4K Max 2nd gen, Cube, Stick Lite)? This sets min SDK, codec priorities and the perf baseline.
-2. Anything from the QOL list you don't care about, or something missing?
+## 6. Status
+Plan approved. Next: milestone 1 (skeleton). First step on the TV: enable ADB debugging (Settings → My Fire TV → Developer options) so builds can be sideloaded and device specs read.
