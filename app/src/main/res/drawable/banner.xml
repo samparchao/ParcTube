@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 launcher banner for Fire TV / Android TV -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0B0D10" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FF5C39" android:pathData="M40,52h76a24,24 0 0 1 24,24v28a24,24 0 0 1 -24,24h-76a24,24 0 0 1 -24,-24v-28a24,24 0 0 1 24,-24z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M68,72l28,18l-28,18z" />
+    <!-- "PT" monogram bars -->
+    <path android:fillColor="#E8EAED" android:pathData="M164,60h16v60h-16zM180,60h22a18,18 0 0 1 0,36h-22v-12h20a6,6 0 0 0 0,-12h-20z" />
+    <path android:fillColor="#E8EAED" android:pathData="M226,60h80v14h-33v46h-14v-46h-33z" />
+</vector>

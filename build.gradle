@@ -1,0 +1,53 @@
+// Root build. The SmartTube library modules (MediaServiceCore, SharedModules) are old-style
+// Groovy scripts that use `apply plugin`, so plugins are put on the classpath here.
+buildscript {
+    ext.kotlinVersion = '2.0.21'
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.3'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion"
+        classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlinVersion"
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://jitpack.io' }
+    }
+}
+
+// Adapt the upstream library modules to AGP 8 without editing the submodules:
+// AGP 8 needs an explicit namespace (taken from each module's manifest) and BuildConfig opt-in.
+subprojects { p ->
+    configurations.configureEach {
+        // youtubeapi asks for kotlinx-coroutines at the Kotlin version (1.8.10), which doesn't exist.
+        resolutionStrategy.eachDependency { d ->
+            if (d.requested.group == 'org.jetbrains.kotlinx' && d.requested.name.startsWith('kotlinx-coroutines')) {
+                d.useVersion '1.9.0'
+            }
+        }
+    }
+    if (p.path == ':app') return
+    // The library sources are written against OkHttp 3's Java API (e.g. HttpUrl.parse), which
+    // OkHttp 4's Kotlin API rejects at compile time. Compile them against 3.12 as upstream does;
+    // at runtime the app ships OkHttp 4, which keeps those methods binary-compatible.
+    configurations.matching { it.name.endsWith('CompileClasspath') }.configureEach {
+        resolutionStrategy.force 'com.squareup.okhttp3:okhttp:3.12.13'
+    }
+    p.plugins.withId('com.android.library') {
+        p.android {
+            def manifest = p.file('src/main/AndroidManifest.xml')
+            if (namespace == null && manifest.exists()) {
+                def pkg = new groovy.xml.XmlSlurper().parse(manifest).@package.text()
+                if (pkg) namespace = pkg
+            }
+            buildFeatures.buildConfig = true
+            lint.abortOnError = false
+        }
+    }
+}

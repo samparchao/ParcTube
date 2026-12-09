@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.ParcTube" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <color name="background">#FF0B0D10</color>
+    <color name="accent">#FFFF5C39</color>
+</resources>

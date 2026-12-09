@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'ParcTube'
+
+include ':app'
+
+// SmartTube's YouTube library (git submodules). MediaServiceCore's settings script
+// pulls in SharedModules from ./SharedModules (sibling folder) automatically.
+gradle.ext.sharedModulesRoot = new File(settingsDir, 'SharedModules')
+gradle.ext.mediaServiceCoreRoot = new File(settingsDir, 'MediaServiceCore')
+apply from: new File(gradle.ext.mediaServiceCoreRoot, 'core_settings.gradle')
