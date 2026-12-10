@@ -58,7 +58,8 @@ How:
 ### Target device: JVC LT-43CF810
 - Budget TV-integrated Fire TV: reviews of this JVC line note the built-in processor struggles to keep the stock Fire TV UI smooth, so **performance on weak hardware is the #1 constraint**: every screen is profiled on this TV.
 - **Fire OS 7.7.1.7** = Android 9 (API 28). ParcTube uses **minSdk 28, targetSdk 34**; no Android 10+ only APIs without a fallback.
-- Chipset and RAM aren't published: read them from the device in milestone 1 (`adb shell getprop`, `MediaCodecList` dump) and set codec defaults from that.
+- Measured on the TV (in-app Device info): **Amazon AFTJULI1 "juliana"**, Fire OS build PS7717.5744N, **MediaTek M7632, 4 cores, 32-bit only (armeabi-v7a)**, **1.74 GB RAM (~0.57 GB free)**, app heap 192 MB normal / 384 MB large, panel 3840×2160@60.
+- Consequences: armeabi-v7a-only APK; small image caches (RGB_565, capped memory cache, disk cache); one player instance; avoid large in-memory feeds. Codec defaults pending the decoder list from Device info.
 - Panel is 4K/60: cap default quality at 2160p60 only if decode holds up, else 1080p60; HDR10/HLG passthrough when the stream offers it.
 
 ### Fire TV specifics

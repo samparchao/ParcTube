@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.parctube.app.ui.theme.Parc
@@ -46,9 +47,14 @@ fun DeviceInfoScreen() {
                 ListItem(
                     selected = false,
                     onClick = {},
+                    // Keep text readable when focused (default focus colour is near-white).
+                    colors = ListItemDefaults.colors(
+                        focusedContainerColor = Parc.SurfaceHigh,
+                        focusedContentColor = Parc.Text,
+                    ),
                     headlineContent = {
                         Row(Modifier.fillMaxWidth()) {
-                            Text(key, color = Parc.TextMuted, modifier = Modifier.width(260.dp))
+                            Text(key, color = Parc.TextSoft, modifier = Modifier.width(260.dp))
                             Text(value, style = MaterialTheme.typography.bodyMedium)
                         }
                     },
