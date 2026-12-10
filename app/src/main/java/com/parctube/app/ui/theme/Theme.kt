@@ -13,7 +13,7 @@ object Parc {
     val Background = Color(0xFF0B0D10)
     val Surface = Color(0xFF22262D)
     val SurfaceHigh = Color(0xFF2E333B)
-    val Accent = Color(0xFFFF5C39)
+    val Accent = Color(0xFFFF6877)
     val Text = Color(0xFFE8EAED)
     val TextMuted = Color(0xFF8E959F)
     val TextSoft = Color(0xFFC9CED6)

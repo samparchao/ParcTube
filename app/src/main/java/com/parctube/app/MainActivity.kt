@@ -4,12 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DrawerValue
@@ -176,11 +179,10 @@ private fun MainShell(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val open = drawerValue == DrawerValue.Open
-                Text(
-                    if (open) "ParcTube" else "P",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Parc.Accent,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
+                Image(
+                    painterResource(if (open) R.drawable.logo else R.drawable.logo_mark),
+                    contentDescription = "ParcTube",
+                    modifier = Modifier.padding(start = 10.dp, bottom = 12.dp).height(28.dp),
                 )
                 Tab.entries.forEach { t ->
                     NavigationDrawerItem(
