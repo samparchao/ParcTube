@@ -29,7 +29,7 @@ fun DeviceInfoScreen() {
     val sections = remember { DeviceInfo.collect(context) }
     LazyColumn(
         Modifier.fillMaxSize().background(Parc.Background),
-        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 32.dp),
+        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { Text("Device info", style = MaterialTheme.typography.headlineSmall) }
@@ -54,7 +54,7 @@ fun DeviceInfoScreen() {
                     ),
                     headlineContent = {
                         Row(Modifier.fillMaxWidth()) {
-                            Text(key, color = Parc.TextSoft, modifier = Modifier.width(260.dp))
+                            Text(key, color = Parc.TextSoft, modifier = Modifier.width(200.dp))
                             Text(value, style = MaterialTheme.typography.bodyMedium)
                         }
                     },

@@ -6,6 +6,8 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
+import com.parctube.app.data.PlaybackQueue
+import com.parctube.app.data.Settings
 
 class ParcTubeApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -14,6 +16,8 @@ class ParcTubeApp : Application(), ImageLoaderFactory {
         // MediaServiceCore reads its settings and stored accounts through GlobalPreferences;
         // initialising it here also restores the signed-in account.
         GlobalPreferences.instance(this)
+        Settings.init(this)
+        PlaybackQueue.init(this)
     }
 
     /**

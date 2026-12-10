@@ -16,6 +16,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.parctube.app.ui.components.RequestInitialFocus
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,9 +34,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SignInScreen(onSignedIn: () -> Unit) {
-    val repo = remember { YouTubeRepository() }
+    val repo = YouTubeRepository
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<SignInState>(SignInState.Unknown) }
+    val button = remember { FocusRequester() }
+    RequestInitialFocus(button, state is SignInState.SignedIn || state is SignInState.SignedOut || state is SignInState.Failed)
 
     LaunchedEffect(Unit) {
         state = runCatching { repo.signInState() }
@@ -46,7 +51,10 @@ fun SignInScreen(onSignedIn: () -> Unit) {
                 .catch { e -> state = SignInState.Failed(e.message ?: e.javaClass.simpleName) }
                 .collect {
                     state = it
-                    if (it is SignInState.SignedIn) onSignedIn()
+                    if (it is SignInState.SignedIn) {
+                        repo.notifyAccountChanged()
+                        onSignedIn()
+                    }
                 }
         }
     }
@@ -58,7 +66,7 @@ fun SignInScreen(onSignedIn: () -> Unit) {
                 is SignInState.SignedIn -> {
                     Text("Signed in", style = MaterialTheme.typography.headlineSmall)
                     Text(s.name ?: "YouTube account", color = Parc.TextSoft)
-                    Button(onClick = ::startSignIn) { Text("Add another account") }
+                    Button(onClick = ::startSignIn, modifier = Modifier.focusRequester(button)) { Text("Add another account") }
                 }
                 SignInState.SignedOut, is SignInState.Failed -> {
                     Text("Sign in to YouTube", style = MaterialTheme.typography.headlineSmall)
@@ -67,7 +75,7 @@ fun SignInScreen(onSignedIn: () -> Unit) {
                         color = Parc.TextSoft,
                     )
                     if (s is SignInState.Failed) Text(s.message, color = Parc.Accent)
-                    Button(onClick = ::startSignIn) { Text("Get sign-in code") }
+                    Button(onClick = ::startSignIn, modifier = Modifier.focusRequester(button)) { Text("Get sign-in code") }
                 }
                 is SignInState.AwaitingCode -> {
                     Text("On your phone or computer, go to", color = Parc.TextSoft)

@@ -1,7 +1,10 @@
-name: ParcTube APK
+name: ParcTube release
 
-# Builds the debug APK for sideloading onto the Fire TV. Every run uploads it as a
-# workflow artifact named parctube-apk.
+# Every push builds a signed APK and publishes it as a GitHub Release.
+# The app checks the latest release and updates itself from the TV.
+#
+# Needs one repository secret, PARCTUBE_KEYSTORE_B64: the base64 of the signing keystore
+# (Settings -> Secrets and variables -> Actions -> New repository secret).
 
 on:
   push:
@@ -9,6 +12,9 @@ on:
       - main
       - "claude/**"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   apk:
@@ -19,21 +25,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.PARCTUBE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Add the PARCTUBE_KEYSTORE_B64 repository secret (see signing/README.md)"
+            exit 1
+          fi
+          mkdir -p signing
+          echo "$KEYSTORE_B64" | base64 -d > signing/parctube.keystore
+      - name: Version
+        id: version
+        run: echo "code=$((100 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+      - name: Build release APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
-      - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "ParcTube-0.1.0-debug-${{ github.run_number }}.apk"
+          ./gradlew :app:assembleRelease -PversionCode=${{ steps.version.outputs.code }} --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ParcTube.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          printf 'versionCode=%s\nbranch=%s\ncommit=%s\n\n%s\n' "$CODE" "${{ github.ref_name }}" "${{ github.sha }}" "$(git log -1 --pretty=%B)" > notes.txt
+          gh release create "build-$CODE" ParcTube.apk \
+            --title "ParcTube 0.2.$CODE" \
+            --notes-file notes.txt \
+            --target "${{ github.sha }}" --latest
       - uses: actions/upload-artifact@v4
         with:
           name: parctube-apk
-          path: ParcTube-*.apk
-          if-no-files-found: error
-          retention-days: 30
+          path: ParcTube.apk
+          retention-days: 14

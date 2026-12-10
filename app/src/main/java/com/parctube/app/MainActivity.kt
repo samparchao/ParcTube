@@ -1,8 +1,8 @@
 package com.parctube.app
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,23 +12,32 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DrawerValue
 import androidx.tv.material3.Icon
@@ -36,43 +45,124 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ModalNavigationDrawer
 import androidx.tv.material3.NavigationDrawerItem
 import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import com.parctube.app.data.Channel
+import com.parctube.app.data.ItemKind
+import com.parctube.app.data.Settings
+import com.parctube.app.data.Video
+import com.parctube.app.data.YouTubeRepository
+import com.parctube.app.player.PlayerScreen
 import com.parctube.app.ui.CrashReportScreen
+import com.parctube.app.ui.browse.ChannelScreen
+import com.parctube.app.ui.browse.LibraryScreen
+import com.parctube.app.ui.browse.PlaylistScreen
+import com.parctube.app.ui.browse.SearchScreen
+import com.parctube.app.ui.browse.SubscriptionsScreen
 import com.parctube.app.ui.deviceinfo.DeviceInfoScreen
 import com.parctube.app.ui.home.HomeScreen
-import com.parctube.app.ui.home.SubscriptionsScreen
+import com.parctube.app.ui.settings.SettingsScreen
 import com.parctube.app.ui.signin.SignInScreen
 import com.parctube.app.ui.theme.Parc
 import com.parctube.app.ui.theme.ParcTheme
+import com.parctube.app.update.Updater
 
-enum class Destination(val label: String, val icon: ImageVector) {
+enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
+    Search("Search", Icons.Filled.Search),
     Subscriptions("Subscriptions", Icons.Filled.List),
-    Account("Account", Icons.Filled.AccountCircle),
-    DeviceInfo("Device info", Icons.Filled.Info),
+    Library("Library", Icons.Filled.Star),
+    Settings("Settings", Icons.Filled.Settings),
+}
+
+sealed interface Route {
+    data class Main(val tab: Tab) : Route
+    data class ChannelPage(val id: String, val name: String) : Route
+    data class Playlist(val item: Video) : Route
+    data class Player(val video: Video) : Route
+    data object SignIn : Route
+    data object DeviceInfo : Route
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ParcTheme { App() } }
+        setContent { ParcTheme { App(onExit = ::finish) } }
     }
 }
 
 @Composable
-private fun App() {
-    var destination by rememberSaveable { mutableStateOf(Destination.Home) }
+private fun App(onExit: () -> Unit) {
     val context = LocalContext.current
     var crash by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
     crash?.let { report ->
         CrashReportScreen(report, onDismiss = { CrashReporter.clear(context); crash = null })
         return
     }
-    val onPlay: (com.parctube.app.data.Video) -> Unit = {
-        Toast.makeText(context, "Player arrives in milestone 3", Toast.LENGTH_SHORT).show()
+
+    LaunchedEffect(Unit) { if (Settings.current.checkUpdates) Updater.check() }
+
+    val stack = remember { mutableStateListOf<Route>(Route.Main(Tab.Home)) }
+    val saveable = rememberSaveableStateHolder()
+    fun push(route: Route) { stack.add(route) }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onExit() }
+
+    // Videos play; channels and playlists open their page.
+    val open: (Video) -> Unit = { item ->
+        when (item.kind) {
+            ItemKind.Video -> push(Route.Player(item))
+            ItemKind.Channel -> push(Route.ChannelPage(item.id, item.title))
+            ItemKind.Playlist -> push(Route.Playlist(item))
+        }
     }
 
-    // Home A layout: collapsed icon rail that expands into a labelled sidebar on focus,
-    // dimming the content behind it.
+    val top = stack.last()
+    // The player handles Back itself (hide controls first).
+    if (top !is Route.Player) {
+        BackHandler {
+            if (top is Route.Main && top.tab != Tab.Home) stack[stack.lastIndex] = Route.Main(Tab.Home) else pop()
+        }
+    }
+
+    saveable.SaveableStateProvider(top.toString()) {
+        when (top) {
+            is Route.Main -> MainShell(
+                tab = top.tab,
+                onTab = { stack[stack.lastIndex] = Route.Main(it) },
+                onOpen = open,
+                onChannel = { push(Route.ChannelPage(it.id, it.name)) },
+                onSignIn = { push(Route.SignIn) },
+                onDeviceInfo = { push(Route.DeviceInfo) },
+            )
+            is Route.Player -> PlayerScreen(
+                video = top.video,
+                onExit = ::pop,
+                onOpenChannel = { id, name -> stack[stack.lastIndex] = Route.ChannelPage(id, name) },
+            )
+            is Route.ChannelPage -> ChannelScreen(top.id, top.name, onOpen = open)
+            is Route.Playlist -> PlaylistScreen(top.item, onOpen = open)
+            Route.SignIn -> SignInScreen(onSignedIn = ::pop)
+            Route.DeviceInfo -> DeviceInfoScreen()
+        }
+    }
+}
+
+/**
+ * Home A layout: a collapsed icon rail that expands into a labelled sidebar (with pinned
+ * channels) only while it has focus, dimming the content behind it.
+ */
+@Composable
+private fun MainShell(
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    onOpen: (Video) -> Unit,
+    onChannel: (Channel) -> Unit,
+    onSignIn: () -> Unit,
+    onDeviceInfo: () -> Unit,
+) {
+    val account by YouTubeRepository.accountVersion.collectAsState()
+    var pinned by remember { mutableStateOf(emptyList<Channel>()) }
+    LaunchedEffect(account) { pinned = runCatching { YouTubeRepository.subscribedChannels() }.getOrDefault(emptyList()).take(8) }
+
     ModalNavigationDrawer(
         scrimBrush = Brush.horizontalGradient(listOf(Color(0xE6050608), Color(0x99050608))),
         drawerContent = { drawerValue ->
@@ -80,32 +170,59 @@ private fun App() {
                 Modifier
                     .fillMaxHeight()
                     .background(Parc.Background)
-                    .padding(horizontal = 12.dp, vertical = 28.dp)
+                    .padding(horizontal = 8.dp, vertical = 20.dp)
+                    .verticalScroll(rememberScrollState())
                     .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val open = drawerValue == DrawerValue.Open
                 Text(
-                    if (drawerValue == DrawerValue.Open) "ParcTube" else "P",
+                    if (open) "ParcTube" else "P",
                     style = MaterialTheme.typography.titleMedium,
                     color = Parc.Accent,
-                    modifier = Modifier.padding(start = 14.dp, bottom = 18.dp),
+                    modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
                 )
-                Destination.entries.forEach { dest ->
+                Tab.entries.forEach { t ->
                     NavigationDrawerItem(
-                        selected = destination == dest,
-                        onClick = { destination = dest },
-                        leadingContent = { Icon(dest.icon, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                    ) { Text(dest.label) }
+                        selected = tab == t,
+                        onClick = { onTab(t) },
+                        leadingContent = { Icon(t.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    ) { Text(t.label) }
+                }
+                if (pinned.isNotEmpty()) {
+                    if (open) {
+                        Text(
+                            "CHANNELS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Parc.TextMuted,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp),
+                        )
+                    }
+                    pinned.forEach { ch ->
+                        NavigationDrawerItem(
+                            selected = false,
+                            onClick = { onChannel(ch) },
+                            leadingContent = {
+                                AsyncImage(
+                                    model = ch.avatarUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp).clip(CircleShape).background(Parc.Surface),
+                                )
+                            },
+                            trailingContent = if (ch.hasNew) ({ Box(Modifier.size(7.dp).clip(CircleShape).background(Parc.Accent)) }) else null,
+                        ) { Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                 }
             }
         },
     ) {
-        Box(Modifier.fillMaxSize().padding(start = 72.dp)) {
-            when (destination) {
-                Destination.Home -> HomeScreen(onPlay = onPlay)
-                Destination.Subscriptions -> SubscriptionsScreen(onPlay = onPlay)
-                Destination.Account -> SignInScreen(onSignedIn = { destination = Destination.Home })
-                Destination.DeviceInfo -> DeviceInfoScreen()
+        Box(Modifier.fillMaxSize().padding(start = 64.dp)) {
+            when (tab) {
+                Tab.Home -> HomeScreen(onOpen = onOpen, onSignIn = onSignIn)
+                Tab.Search -> SearchScreen(onOpen = onOpen)
+                Tab.Subscriptions -> SubscriptionsScreen(onOpen = onOpen)
+                Tab.Library -> LibraryScreen(onOpen = onOpen)
+                Tab.Settings -> SettingsScreen(onAccount = onSignIn, onDeviceInfo = onDeviceInfo)
             }
         }
     }

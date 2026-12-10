@@ -132,4 +132,8 @@ Shared design system: dark only, Inter + Space Grotesk, one accent colour (confi
 6. **QOL pass 2** — remappable buttons, settings backup, updater, profiles.
 
 ## 6. Status
+
+**0.2 (in progress):** all screens built (Home, Search, Subscriptions, Library, Channel, Playlist, Settings, Player B with SponsorBlock, chapters, seek preview, queue, quick settings, sleep timer, per-channel speed, loudness normalization) and self-update from GitHub Releases. Not yet: SABR-only streams, comments, live chat, remappable buttons, profiles.
+
+### Earlier
 Plan approved. Next: milestone 1 (skeleton). First step on the TV: enable ADB debugging (Settings → My Fire TV → Developer options) so builds can be sideloaded and device specs read.

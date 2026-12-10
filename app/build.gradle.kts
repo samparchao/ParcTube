@@ -13,8 +13,9 @@ android {
         // Fire OS 7 = Android 9 (API 28)
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.2"
+        // CI passes -PversionCode=<run-number based>; local builds use 3.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 3
+        versionName = "0.2." + versionCode
         // The upstream library modules define these flavors; we build against the stable one.
         missingDimensionStrategy("default", "ststable")
         multiDexEnabled = true
@@ -23,10 +24,26 @@ android {
         ndk { abiFilters += "armeabi-v7a" }
     }
 
+    // One fixed key for every build so updates install over the existing app (Android rejects
+    // an update signed with another key). CI writes it from the PARCTUBE_KEYSTORE_B64 secret to
+    // signing/parctube.keystore (git-ignored); locally the machine's debug key is used.
+    signingConfigs {
+        create("parctube") {
+            val ci = rootProject.file("signing/parctube.keystore")
+            storeFile = if (ci.exists()) ci else file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("parctube")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("parctube")
         }
     }
 
@@ -69,6 +86,15 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Player
+    val media3 = "1.5.1"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.compose.ui:ui-tooling-preview")
 }
