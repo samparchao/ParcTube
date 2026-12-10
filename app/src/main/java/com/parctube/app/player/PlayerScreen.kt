@@ -140,21 +140,30 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
         seekMs = (base + deltaMs * accel).coerceIn(0, max)
     }
 
-    BackHandler {
+    fun back() {
         when {
             panel != null -> panel = null
             osd && ui.error == null -> osd = false
             else -> onExit()
         }
     }
+    // Fallback for when nothing in the player has focus.
+    BackHandler(onBack = ::back)
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .focusRequester(root)
-            .focusable()
+            // The key handler must come before focusable(): modifiers after the focus target
+            // don't see keys while the root itself holds focus (controls hidden).
             .onPreviewKeyEvent { e ->
+                // Back is handled here rather than only through BackHandler: with a control
+                // focused, Compose used the first press to drop focus, stranding the remote.
+                if (e.key == Key.Back || e.key == Key.Escape) {
+                    if (e.type == KeyEventType.KeyUp) back()
+                    lastInput = System.currentTimeMillis()
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastInput = System.currentTimeMillis()
                 val repeat = e.nativeKeyEvent.repeatCount
@@ -176,7 +185,9 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
                 } else {
                     false
                 }
-            },
+            }
+            .focusRequester(root)
+            .focusable(),
     ) {
         AndroidView(
             factory = { ctx ->
