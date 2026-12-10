@@ -1,0 +1,39 @@
+name: ParcTube APK
+
+# Builds the debug APK for sideloading onto the Fire TV. Every run uploads it as a
+# workflow artifact named parctube-apk.
+
+on:
+  push:
+    branches:
+      - main
+      - "claude/**"
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: android-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Name the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk "ParcTube-0.1.0-debug-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parctube-apk
+          path: ParcTube-*.apk
+          if-no-files-found: error
+          retention-days: 30
