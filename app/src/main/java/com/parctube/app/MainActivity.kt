@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -166,8 +170,10 @@ private fun MainShell(
     var pinned by remember { mutableStateOf(emptyList<Channel>()) }
     LaunchedEffect(account) { pinned = runCatching { YouTubeRepository.subscribedChannels() }.getOrDefault(emptyList()).take(8) }
 
+    // Entering the sidebar lands on the current tab, not whichever item is nearest on screen.
+    val tabFocus = remember { Tab.entries.associateWith { FocusRequester() } }
     ModalNavigationDrawer(
-        scrimBrush = Brush.horizontalGradient(listOf(Color(0xE6050608), Color(0x99050608))),
+        scrimBrush = SolidColor(Color(0xCC050608)),
         drawerContent = { drawerValue ->
             Column(
                 Modifier
@@ -175,6 +181,8 @@ private fun MainShell(
                     .background(Parc.Background)
                     .padding(horizontal = 8.dp, vertical = 20.dp)
                     .verticalScroll(rememberScrollState())
+                    .focusProperties { enter = { tabFocus.getValue(tab) } }
+                    .focusGroup()
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -188,6 +196,7 @@ private fun MainShell(
                     NavigationDrawerItem(
                         selected = tab == t,
                         onClick = { onTab(t) },
+                        modifier = Modifier.focusRequester(tabFocus.getValue(t)),
                         leadingContent = { Icon(t.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     ) { Text(t.label) }
                 }

@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.rx2.asFlow
@@ -86,6 +88,19 @@ object YouTubeRepository {
 
     /** Home shelves arrive progressively; each emission is the full list so far. */
     fun home(): Flow<List<Shelf>> = progressive { content.homeObserve.asFlow() }
+
+    /** Feeds that work without an account; used when Home comes back empty (signed out). */
+    fun browseFallback(): Flow<List<Shelf>> = progressive {
+        // One failing section shouldn't take the others down.
+        merge(
+            content.trendingObserve.asFlow().catch { },
+            content.musicObserve.asFlow().catch { },
+            content.gamingObserve.asFlow().catch { },
+            content.newsObserve.asFlow().catch { },
+        )
+    }
+
+    suspend fun isSignedIn(): Boolean = io { signIn.isSigned }
 
     fun channel(channelId: String): Flow<List<Shelf>> = progressive { content.getChannelObserve(channelId).asFlow() }
 

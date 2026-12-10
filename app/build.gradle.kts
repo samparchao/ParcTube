@@ -21,7 +21,7 @@ android {
         multiDexEnabled = true
         // Fire OS 7 TVs run a 32-bit ARM userland; shipping only that ABI cuts ~120 MB of
         // native libraries (j2v8, cronet) from the APK.
-        ndk { abiFilters += "armeabi-v7a" }
+        ndk { abiFilters += (project.findProperty("abi") as String? ?: "armeabi-v7a").split(",") }
     }
 
     // One fixed key for every build so updates install over the existing app (Android rejects
@@ -53,7 +53,7 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
-        freeCompilerArgs += listOf("-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api")
+        freeCompilerArgs += listOf("-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api", "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi")
     }
 
     buildFeatures {

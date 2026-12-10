@@ -27,6 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import com.parctube.app.data.Settings
+import com.parctube.app.ui.home.cleaned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +61,9 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var fieldFocused by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val hideShorts = Settings.current.hideShorts
 
     LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { field.requestFocus() } }
     LaunchedEffect(text) {
@@ -65,7 +77,12 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
         error = null
         YouTubeRepository.search(query)
             .catch { error = it.message ?: it.javaClass.simpleName }
-            .collect { results = it }
+            .collect { shelves ->
+                val first = results.isNullOrEmpty()
+                results = shelves.mapNotNull { it.cleaned(hideShorts) }
+                // Jump to the results once they arrive, so the remote doesn't need to leave the field.
+                if (first && !results.isNullOrEmpty()) { delay(100); runCatching { firstResult.requestFocus() } }
+            }
     }
 
     LazyColumn(
@@ -86,6 +103,15 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
                     modifier = Modifier
                         .width(720.dp)
                         .focusRequester(field)
+                        // A single-line field otherwise swallows Up/Down, trapping the remote.
+                        .onPreviewKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (e.key) {
+                                Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                else -> false
+                            }
+                        }
                         .onFocusChanged { fieldFocused = it.isFocused }
                         .background(Parc.Surface, RoundedCornerShape(24.dp))
                         .border(2.dp, if (fieldFocused) Parc.Accent else Parc.Surface, RoundedCornerShape(24.dp))
@@ -98,19 +124,23 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
                 if (suggestions.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(suggestions) { s ->
-                            FilterChip(selected = false, onClick = { text = s; query = s }) { Text(s) }
+                            FilterChip(selected = false, onClick = { text = s; query = s }) { Text(s, color = Parc.Text) }
                         }
                     }
                 }
             }
         }
         when {
-            query.isBlank() -> item { Text("Type with the remote's keyboard, then press Search.", color = Parc.TextMuted, modifier = Modifier.padding(start = 32.dp)) }
+            query.isBlank() -> item { Text("Press OK to type, then choose Search on the keyboard.", color = Parc.TextMuted, modifier = Modifier.padding(start = 32.dp)) }
             error != null -> item { EmptyState("Search failed: $error") }
             results == null -> item { Text("Searching…", color = Parc.TextMuted, modifier = Modifier.padding(start = 32.dp)) }
             results!!.isEmpty() -> item { Text("No results", color = Parc.TextMuted, modifier = Modifier.padding(start = 32.dp)) }
-            else -> itemsIndexed(results!!, key = { i, s -> "$i-${s.title}" }) { _, shelf ->
-                ShelfRow(shelf.copy(title = shelf.title.ifBlank { "Results" }).also { it.source = shelf.source }, onOpen)
+            else -> itemsIndexed(results!!, key = { i, s -> "$i-${s.title}" }) { i, shelf ->
+                ShelfRow(
+                    shelf.copy(title = shelf.title.ifBlank { "Results" }).also { it.source = shelf.source },
+                    onOpen,
+                    focusRequester = if (i == 0) firstResult else null,
+                )
             }
         }
     }

@@ -168,23 +168,22 @@ fun ShelfRow(
     focusRequester: FocusRequester? = null,
     startPadding: Dp = 32.dp,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.padding(start = startPadding), verticalAlignment = Alignment.Bottom) {
-            Text(shelf.title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.width(12.dp))
-            Text("${shelf.videos.size}", style = MaterialTheme.typography.bodySmall, color = Parc.TextMuted)
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = startPadding),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            itemsIndexed(shelf.videos, key = { _, v -> v.kind.name + v.id }) { index, video ->
-                VideoCard(
-                    video,
-                    onClick = { onOpen(video) },
-                    onFocused = { onFocused(video) },
-                    modifier = if (index == 0 && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
-                )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(shelf.title, style = MaterialTheme.typography.titleMedium, color = Parc.Text, modifier = Modifier.padding(start = startPadding))
+        MinimalScroll(startPadding) {
+            LazyRow(
+                // Vertical room so the focused card's zoom and border aren't clipped.
+                contentPadding = PaddingValues(horizontal = startPadding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                itemsIndexed(shelf.videos, key = { _, v -> v.kind.name + v.id }) { index, video ->
+                    VideoCard(
+                        video,
+                        onClick = { onOpen(video) },
+                        onFocused = { onFocused(video) },
+                        modifier = if (index == 0 && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
+                    )
+                }
             }
         }
     }

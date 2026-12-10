@@ -1,10 +1,12 @@
 package com.parctube.app.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
@@ -30,7 +32,9 @@ private val colors = darkColorScheme(
     onSurfaceVariant = Parc.TextSoft,
     inverseSurface = Color(0xFFF2F3F5),
     inverseOnSurface = Parc.Background,
-    border = Parc.Accent,
+    // Outlines on chips and buttons: neutral, so unfocused controls don't all glow red.
+    border = Color(0xFF3A3F47),
+    borderVariant = Color(0xFF2E333B),
 )
 
 private val typography = Typography(
@@ -46,5 +50,9 @@ private val typography = Typography(
 
 @Composable
 fun ParcTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+    MaterialTheme(colorScheme = colors, typography = typography) {
+        // tv-material's default content colour is black outside a Surface, which made every
+        // un-coloured heading invisible on the dark background.
+        CompositionLocalProvider(LocalContentColor provides Parc.Text, content = content)
+    }
 }

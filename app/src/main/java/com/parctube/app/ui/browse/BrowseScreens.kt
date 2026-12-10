@@ -31,6 +31,7 @@ import com.parctube.app.ui.components.EmptyState
 import com.parctube.app.ui.components.RequestInitialFocus
 import com.parctube.app.ui.components.ShelfRow
 import com.parctube.app.ui.components.VideoGrid
+import com.parctube.app.ui.home.cleaned
 import com.parctube.app.ui.theme.Parc
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -127,7 +128,7 @@ private fun ShelfList(shelves: List<Shelf>, onOpen: (Video) -> Unit, first: Focu
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         item { header() }
-        itemsIndexed(shelves, key = { i, s -> "$i-${s.title}" }) { index, shelf ->
+        itemsIndexed(shelves.mapNotNull { it.cleaned() }, key = { i, s -> "$i-${s.title}" }) { index, shelf ->
             ShelfRow(shelf, onOpen, focusRequester = if (index == 0) first else null)
         }
     }
