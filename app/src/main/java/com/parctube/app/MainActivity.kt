@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ModalNavigationDrawer
 import androidx.tv.material3.NavigationDrawerItem
 import androidx.tv.material3.Text
+import com.parctube.app.ui.CrashReportScreen
 import com.parctube.app.ui.deviceinfo.DeviceInfoScreen
 import com.parctube.app.ui.home.HomeScreen
 import com.parctube.app.ui.home.SubscriptionsScreen
@@ -60,6 +62,11 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     var destination by rememberSaveable { mutableStateOf(Destination.Home) }
     val context = LocalContext.current
+    var crash by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
+    crash?.let { report ->
+        CrashReportScreen(report, onDismiss = { CrashReporter.clear(context); crash = null })
+        return
+    }
     val onPlay: (com.parctube.app.data.Video) -> Unit = {
         Toast.makeText(context, "Player arrives in milestone 3", Toast.LENGTH_SHORT).show()
     }

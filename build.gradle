@@ -32,7 +32,17 @@ subprojects { p ->
             }
         }
     }
-    if (p.path == ':app') return
+    if (p.path == ':app') {
+        // One OkHttp version in the APK: the 3.x add-ons the library pulls in (logging-interceptor,
+        // dnsoverhttps) call OkHttp internals that 4.x removed, e.g. Platform.log(int, String,
+        // Throwable), and crash with NoSuchMethodError on the first logged request.
+        configurations.matching { it.name.endsWith('RuntimeClasspath') }.configureEach {
+            resolutionStrategy.eachDependency { d ->
+                if (d.requested.group == 'com.squareup.okhttp3') d.useVersion '4.12.0'
+            }
+        }
+        return
+    }
     // The library sources are written against OkHttp 3's Java API (e.g. HttpUrl.parse), which
     // OkHttp 4's Kotlin API rejects at compile time. Compile them against 3.12 as upstream does;
     // at runtime the app ships OkHttp 4, which keeps those methods binary-compatible.

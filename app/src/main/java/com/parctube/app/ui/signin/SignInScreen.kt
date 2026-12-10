@@ -35,12 +35,15 @@ fun SignInScreen(onSignedIn: () -> Unit) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<SignInState>(SignInState.Unknown) }
 
-    LaunchedEffect(Unit) { state = repo.signInState() }
+    LaunchedEffect(Unit) {
+        state = runCatching { repo.signInState() }
+            .getOrElse { SignInState.Failed(it.message ?: it.javaClass.simpleName) }
+    }
 
     fun startSignIn() {
         scope.launch {
             repo.signIn()
-                .catch { e -> state = SignInState.Failed(e.message ?: "Sign-in failed") }
+                .catch { e -> state = SignInState.Failed(e.message ?: e.javaClass.simpleName) }
                 .collect {
                     state = it
                     if (it is SignInState.SignedIn) onSignedIn()

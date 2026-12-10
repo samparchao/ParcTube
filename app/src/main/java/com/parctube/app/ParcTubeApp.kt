@@ -10,6 +10,7 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 class ParcTubeApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this)
         // MediaServiceCore reads its settings and stored accounts through GlobalPreferences;
         // initialising it here also restores the signed-in account.
         GlobalPreferences.instance(this)

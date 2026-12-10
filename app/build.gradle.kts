@@ -13,8 +13,8 @@ android {
         // Fire OS 7 = Android 9 (API 28)
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.2"
         // The upstream library modules define these flavors; we build against the stable one.
         missingDimensionStrategy("default", "ststable")
         multiDexEnabled = true
