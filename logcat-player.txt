@@ -1,0 +1,4 @@
+12-11 12:58:26.781  3948  3948 I ExoPlayerImpl: Init 8a9464a [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 12:58:28.296  3948  3948 I PTPLAY  : first frame after 1363 ms, format=1080p · avc
+12-11 13:00:01.734  3948  3948 I PTPLAY  : first frame after 888 ms, format=1080p · avc
+12-11 13:01:34.861  3948  3948 I ExoPlayerImpl: Release 8a9464a [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.dash, media3.datasource.okhttp, media3.datasource, media3.extractor]
