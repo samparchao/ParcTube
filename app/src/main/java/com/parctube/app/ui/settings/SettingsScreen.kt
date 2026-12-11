@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +90,7 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: ()
                 SignInState.Unknown -> "…"
                 else -> "Not signed in"
             }
-            Row("YouTube account", status + if (accounts.size > 1) " · ${accounts.size} accounts saved" else "", onClick = onAccount)
+            Row("YouTube account", status + if (accounts.size > 1) " · ${accounts.size} accounts saved" else "", opensScreen = true, onClick = onAccount)
         }
         // Switch between saved accounts, like SmartTube.
         accounts.forEach { a ->
@@ -102,7 +103,7 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: ()
             }
         }
         if (accounts.isNotEmpty()) {
-            item { Row("Add another account", "Sign in with a code on your phone", onClick = onAccount) }
+            item { Row("Add another account", "Sign in with a code on your phone", opensScreen = true, onClick = onAccount) }
             item {
                 var confirm by remember { mutableStateOf(false) }
                 val current = accounts.firstOrNull { it.selected }
@@ -121,6 +122,7 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: ()
             Row(
                 "Link with TV code",
                 remoteName?.let { "Connected: $it" } ?: "Send videos from the YouTube app on your phone",
+                opensScreen = true,
                 onClick = onLinkTv,
             )
         }
@@ -130,7 +132,7 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: ()
                 if (on) com.parctube.app.remote.RemoteControl.start() else com.parctube.app.remote.RemoteControl.stop()
             }
         }
-        item { Row("Remote buttons", "Choose what Menu, hold OK and colour keys do in the player", onClick = onKeyMap) }
+        item { Row("Remote buttons", "Choose what Menu, hold OK and colour keys do in the player", opensScreen = true, onClick = onKeyMap) }
 
         item { Header("Playback") }
         item {
@@ -216,7 +218,7 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: ()
         }
 
         item { Header("About") }
-        item { Row("Device info", "Chipset, memory, decoders", onClick = onDeviceInfo) }
+        item { Row("Device info", "Chipset, memory, decoders", opensScreen = true, onClick = onDeviceInfo) }
         item { Row("ParcTube ${BuildConfig.VERSION_NAME}", "Built on SmartTube's YouTube library · GPL-3.0") {} }
     }
     RequestInitialFocus(first, true)
@@ -227,12 +229,22 @@ private fun Header(text: String) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Parc.Accent, modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
 }
 
+/** Title of the row that opened another screen: Back from that screen puts focus on it again. */
+private var returnFocusTitle: String? = null
+
 @Composable
-private fun Row(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Row(title: String, subtitle: String, modifier: Modifier = Modifier, opensScreen: Boolean = false, onClick: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    if (returnFocusTitle == title) {
+        LaunchedEffect(Unit) {
+            delay(80)
+            if (runCatching { focus.requestFocus() }.isSuccess) returnFocusTitle = null
+        }
+    }
     ListItem(
         selected = false,
-        onClick = onClick,
-        modifier = modifier,
+        onClick = { if (opensScreen) returnFocusTitle = title; onClick() },
+        modifier = modifier.focusRequester(focus),
         colors = ListItemDefaults.colors(focusedContainerColor = Parc.SurfaceHigh, focusedContentColor = Parc.Text),
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle, color = Parc.TextSoft) },
