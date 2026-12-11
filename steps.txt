@@ -1,0 +1,41 @@
+== Home (signed out)
+shot 1 home
+== SABR: the app's SABR client against ci/fake_sabr_server.py (MP4, then WebM); seek forward and back
+shot 2 sabr-mp4-playing
+shot 3 sabr-mp4-paused
+shot 4 sabr-mp4-after-seek
+shot 5 sabr-webm-playing
+shot 6 sabr-webm-after-seek
+== Player with a test stream; controls hide by themselves
+shot 7 player-autohidden
+== Restart with a 60 s auto-hide: screenshots take seconds on this emulator
+== OK pauses (Pause is focused when the player opens)
+shot 8 paused
+shot 9 playing-again
+== Right x11 to the last button (More), then Right wraps to Play
+shot 10 osd-last-control
+shot 11 osd-wrapped-to-play
+== Video format: Play > Previous > Next > Like > Format, OK
+shot 12 format-panel
+== Pick the 720p format (two rows down)
+shot 13 format-picked
+== Format panel again: the picked one is marked and focused; Back closes it, focus back on the Format button
+shot 14 format-panel-again
+shot 15 back-to-format-button
+== Speed: Right from Format, OK, pick 1.5x (two down from 1x)
+shot 16 speed-panel
+shot 17 speed-picked
+== Menu > Video format, then Back steps out one level at a time
+shot 18 more-panel
+shot 19 more-format-subpanel
+shot 20 back1-more-panel
+shot 21 back2-osd
+shot 22 back3-hidden
+== Down shows Up next
+shot 23 up-next-row
+shot 24 up-next-moved
+shot 25 back-closes-up-next
+== Back from hidden controls leaves the video; Home must still work
+shot 26 controls-hidden
+shot 27 exited-to-home
+shot 28 home-still-alive
