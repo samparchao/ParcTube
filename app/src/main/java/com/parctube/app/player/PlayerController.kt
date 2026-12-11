@@ -32,6 +32,8 @@ import com.parctube.app.data.Segment
 import com.parctube.app.data.Settings
 import com.parctube.app.data.Video
 import com.parctube.app.data.YouTubeRepository
+import com.parctube.app.player.sabr.SabrDataSource
+import com.parctube.app.player.sabr.SabrSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -135,6 +137,22 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 val http = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE
                 val video = _ui.value.video
+                val reload = generateSequence(error as Throwable) { it.cause }.any { it is com.parctube.app.player.sabr.SabrReloadException }
+                if (video != null && _ui.value.streamType == "SABR" && reload && sabrReloadedFor != video.id) {
+                    // The server wants fresh stream URLs (they expire): fetch the video again and carry on.
+                    sabrReloadedFor = video.id
+                    runCatching { YouTubeServiceManager.instance().invalidateFormatCache() }
+                    play(video, startAtMs = player.currentPosition, isRetry = true)
+                    return
+                }
+                if (video != null && _ui.value.streamType == "SABR" && sabrFailedFor != video.id) {
+                    // Our SABR client failed for this video: fall back to hunting for a client with DASH/HLS.
+                    android.util.Log.w("PTSABR", "SABR playback failed for ${video.id}, falling back", error)
+                    sabrFailedFor = video.id
+                    val at = player.currentPosition
+                    play(video, startAtMs = at, isRetry = true)
+                    return
+                }
                 if (http && video != null && !retriedAfterError) {
                     retriedAfterError = true
                     val at = player.currentPosition
@@ -159,6 +177,10 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
     }
 
     private var retriedAfterError = false
+    /** The video whose SABR playback failed; it is replayed without SABR. */
+    private var sabrFailedFor: String? = null
+    private var sabrReloadedFor: String? = null
+    private var sabrSession: com.parctube.app.player.sabr.SabrSession? = null
     private var startedAt = 0L
 
     /** Track selection from the settings: preferred height, codec order, fixed or adaptive. */
@@ -205,10 +227,14 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             sleepAfterVideo = previous.sleepAfterVideo,
         )
         player.stop()
+        sabrSession?.release()
+        sabrSession = null
         applySettings()
         if (video.id.startsWith("test:")) return playTestStream(video)
+        if (video.id.startsWith("sabrtest:")) return playSabrTest(video)
         loadJob = scope.launch {
-            val info = runCatching { repo.playableFormatInfo(video.id) }.getOrElse {
+            val allowSabr = Settings.current.sabrStreaming && sabrFailedFor != video.id
+            val info = runCatching { repo.playableFormatInfo(video.id, allowSabr) }.getOrElse {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't load video: ${it.message}") }
                 return@launch
             }
@@ -220,7 +246,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 "url=${info.containsUrlFormats()} hls=${info.containsHlsUrl()} dashUrl=${info.containsDashUrl()} live=${info.isLive} " +
                 "fetched in ${System.currentTimeMillis() - startedAt} ms, adaptive=${info.adaptiveFormats?.size} " +
                 info.adaptiveFormats.orEmpty().take(40).joinToString { "${it.iTag}:${it.qualityLabel}:${it.mimeType?.substringBefore(';')}:${it.formatType}" })
-            val (source, type) = runCatching { withContext(Dispatchers.IO) { buildSource(video.id, info) } }.getOrElse {
+            val (source, type) = runCatching { withContext(Dispatchers.IO) { buildSource(video.id, info, allowSabr) } }.getOrElse {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't build the stream: ${it.message}") }
                 return@launch
             }
@@ -268,6 +294,29 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** `sabrtest:<server>[#webm]`: plays the fake SABR server's files through the SABR client (emulator tests). */
+    private fun playSabrTest(video: Video) {
+        val spec = video.id.removePrefix("sabrtest:")
+        loadJob = scope.launch {
+            val built = runCatching {
+                withContext(Dispatchers.IO) { SabrSource.buildTest(spec.substringBefore('#'), OkHttpManager.instance().client, spec.endsWith("#webm")) }
+            }.getOrElse {
+                _ui.update { s -> s.copy(loading = false, error = "SABR test: ${it.message}") }
+                return@launch
+            }
+            sabrSession = built.session
+            val uri = Uri.parse("https://www.youtube.com/watch?v=sabrtest")
+            val manifest = DashManifestParser().parse(uri, built.manifestXml.byteInputStream())
+            player.setMediaSource(DashMediaSource.Factory(SabrDataSource.Factory(built.session, dataSource, null))
+                .createMediaSource(manifest, MediaItem.Builder().setUri(uri).setMediaId("sabrtest").setMimeType(MimeTypes.APPLICATION_MPD).build()))
+            player.prepare()
+            player.play()
+            _ui.update {
+                it.copy(video = video.copy(title = "SABR test stream", channel = "ParcTube test"), streamType = "SABR")
+            }
+        }
+    }
+
     private suspend fun loadExtras(videoId: String) {
         val all = Settings.CATEGORIES.map { it.first }.toSet()
         val segments = runCatching { repo.segments(videoId, all) }.getOrDefault(emptyList())
@@ -290,9 +339,18 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun buildSource(videoId: String, info: MediaItemFormatInfo): Pair<MediaSource, String> {
+    private fun buildSource(videoId: String, info: MediaItemFormatInfo, allowSabr: Boolean): Pair<MediaSource, String> {
         val watchUri = Uri.parse("https://www.youtube.com/watch?v=$videoId")
         return when {
+            !info.containsDashFormats() && allowSabr && SabrSource.canPlay(info) -> {
+                val built = SabrSource.build(info, OkHttpManager.instance().client)
+                sabrSession = built.session
+                val manifest = DashManifestParser().parse(watchUri, built.manifestXml.byteInputStream())
+                DashMediaSource.Factory(SabrDataSource.Factory(built.session, dataSource, null)).createMediaSource(
+                    manifest,
+                    MediaItem.Builder().setUri(watchUri).setMediaId(videoId).setMimeType(MimeTypes.APPLICATION_MPD).build(),
+                ) to "SABR"
+            }
             info.containsDashFormats() && !info.isLive -> {
                 val manifest = DashManifestParser().parse(watchUri, info.createMpdStream())
                 DashMediaSource.Factory(dataSource).createMediaSource(
@@ -506,5 +564,6 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
     fun release() {
         saveProgress()
         player.release()
+        sabrSession?.release()
     }
 }

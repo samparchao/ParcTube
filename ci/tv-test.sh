@@ -19,6 +19,16 @@ adb logcat -c
 log "Home (signed out)"
 start; sleep 35; shot home
 
+log "SABR: the app's SABR client against ci/fake_sabr_server.py (MP4, then WebM); seek forward and back"
+python3 ci/fake_sabr_server.py 8765 ci/media > $OUT/fake-sabr.txt 2>&1 &
+sleep 2
+start -e video "sabrtest:http://10.0.2.2:8765" --el osdTimeoutMs 60000; sleep 20; shot sabr-mp4-playing
+keys DPAD_CENTER; sleep 2; shot sabr-mp4-paused
+keys DPAD_CENTER MEDIA_FAST_FORWARD MEDIA_FAST_FORWARD; sleep 6; shot sabr-mp4-after-seek
+start -e video "sabrtest:http://10.0.2.2:8765#webm" --el osdTimeoutMs 60000; sleep 20; shot sabr-webm-playing
+keys MEDIA_FAST_FORWARD MEDIA_FAST_FORWARD MEDIA_REWIND; sleep 6; shot sabr-webm-after-seek
+adb logcat -d | grep -E "PTSABR|PTPLAY|FATAL" > $OUT/logcat-sabr.txt
+
 log "Player with a test stream; controls hide by themselves"
 start -e video "$TEST"; sleep 25; shot player-autohidden
 log "Restart with a 60 s auto-hide: screenshots take seconds on this emulator"
@@ -55,5 +65,5 @@ keys BACK; sleep 5; shot exited-to-home
 keys DPAD_RIGHT DPAD_RIGHT; sleep 3; shot home-still-alive
 
 adb logcat -d > $OUT/logcat-full.txt
-grep -E "PTFMT|PTPLAY|AndroidRuntime: (FATAL|Process)|FATAL|ExoPlayerImpl" $OUT/logcat-full.txt > $OUT/logcat-player.txt
+grep -E "PTSABR|PTFMT|PTPLAY|AndroidRuntime: (FATAL|Process)|FATAL|ExoPlayerImpl" $OUT/logcat-full.txt > $OUT/logcat-player.txt
 true

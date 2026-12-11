@@ -19,6 +19,8 @@ object Settings {
         val adaptiveQuality: Boolean = false,
         /** Fetch a video's streams while its card is focused, so it starts faster. */
         val preloadOnFocus: Boolean = true,
+        /** Play YouTube's SABR streams directly instead of hunting for a client that still gives DASH. */
+        val sabrStreaming: Boolean = true,
         val autoplay: Boolean = true,
         val hideShorts: Boolean = true,
         val skipCategories: Set<String> = DEFAULT_SKIP,
@@ -60,6 +62,7 @@ object Settings {
             videoCodec = prefs.getString("videoCodec", "auto")!!,
             adaptiveQuality = prefs.getBoolean("adaptiveQuality", false),
             preloadOnFocus = prefs.getBoolean("preloadOnFocus", true),
+            sabrStreaming = prefs.getBoolean("sabrStreaming", true),
             autoplay = prefs.getBoolean("autoplay", true),
             hideShorts = prefs.getBoolean("hideShorts", true),
             skipCategories = prefs.getStringSet("skipCategories", DEFAULT_SKIP)!!.toSet(),
@@ -82,6 +85,7 @@ object Settings {
             .putString("videoCodec", v.videoCodec)
             .putBoolean("adaptiveQuality", v.adaptiveQuality)
             .putBoolean("preloadOnFocus", v.preloadOnFocus)
+            .putBoolean("sabrStreaming", v.sabrStreaming)
             .putBoolean("autoplay", v.autoplay)
             .putBoolean("hideShorts", v.hideShorts)
             .putStringSet("skipCategories", v.skipCategories)

@@ -150,11 +150,15 @@ object YouTubeRepository {
      * the next YouTube client instead (a few tries); the library remembers the client that worked,
      * so later videos start on it directly.
      */
-    suspend fun playableFormatInfo(videoId: String): MediaItemFormatInfo? = io {
+    /**
+     * @param allowSabr accept a SABR-only answer (played by the app's SABR client). False after
+     * SABR playback failed: then, like before, try other YouTube clients for DASH or HLS.
+     */
+    suspend fun playableFormatInfo(videoId: String, allowSabr: Boolean = Settings.current.sabrStreaming): MediaItemFormatInfo? = io {
         var info = items.getFormatInfoObserve(videoId).awaitFirstOrNull()
         var tries = 0
         while (info != null && !info.isLive && !info.isUnplayable && !info.containsDashFormats() && !info.containsDashUrl() &&
-            !info.containsHlsUrl() && tries < 4
+            !info.containsHlsUrl() && !(allowSabr && com.parctube.app.player.sabr.SabrSource.canPlay(info)) && tries < 4
         ) {
             tries++
             android.util.Log.i("PTFMT", "no DASH/HLS for $videoId (sabr=${info.containsSabrFormats()}), trying the next client ($tries)")

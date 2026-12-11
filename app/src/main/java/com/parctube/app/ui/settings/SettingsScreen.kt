@@ -108,6 +108,11 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
             }
         }
         item {
+            Toggle("SABR streaming", v.sabrStreaming, "Plays YouTube's newer stream format directly, so videos get full quality") { on ->
+                Settings.update { it.copy(sabrStreaming = on) }
+            }
+        }
+        item {
             Toggle("Preload videos while browsing", v.preloadOnFocus, "Fetches a video's streams when its card stays focused, so it starts sooner") { on ->
                 Settings.update { it.copy(preloadOnFocus = on) }
             }
