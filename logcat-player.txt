@@ -1,0 +1,97 @@
+12-11 22:15:20.882  3847  3872 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:15:50.343  3847  3914 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:15:57.535  4081  4081 I ExoPlayerImpl: Init 32b303f [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 22:15:58.765  4081  4104 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:15:58.783  4081  4138 I PTSABR  : rn=0 itag=140 init -> 34 B, 0 segs redirect in 16 ms
+12-11 22:15:58.869  4081  4138 I PTSABR  : rn=1 itag=140 init -> 52677 B, 3 segs in 86 ms
+12-11 22:15:58.933  4081  4137 I PTSABR  : rn=2 itag=137 init -> 49484 B, 3 segs in 55 ms
+12-11 22:15:59.094  4081  4137 I PTSABR  : rn=3 itag=137 t=6000 -> 76913 B, 3 segs in 15 ms
+12-11 22:15:59.197  4081  4137 I PTSABR  : rn=4 itag=137 t=12000 -> 90033 B, 3 segs in 92 ms
+12-11 22:15:59.213  4081  4138 I PTSABR  : rn=5 itag=140 t=12051 -> 51569 B, 3 segs in 12 ms
+12-11 22:15:59.258  4081  4081 I PTPLAY  : first frame after 1502 ms, format=180p · avc
+12-11 22:15:59.417  4081  4137 I PTSABR  : rn=6 itag=137 t=18000 -> 92409 B, 3 segs in 16 ms
+12-11 22:15:59.480  4081  4137 I PTSABR  : rn=7 itag=137 t=24000 -> 93418 B, 3 segs in 48 ms
+12-11 22:15:59.822  4081  4138 I PTSABR  : rn=8 itag=140 t=24102 -> 51626 B, 3 segs in 23 ms
+12-11 22:15:59.871  4081  4137 I PTSABR  : rn=9 itag=137 t=30000 -> 93655 B, 3 segs in 39 ms
+12-11 22:15:59.987  4081  4138 I PTSABR  : rn=10 itag=140 t=36153 -> 51603 B, 3 segs in 55 ms
+12-11 22:16:00.105  4081  4137 I PTSABR  : rn=11 itag=137 t=36000 -> 93847 B, 3 segs in 72 ms
+12-11 22:16:21.372  4081  4137 I PTSABR  : rn=12 itag=137 t=78000 -> 93612 B, 3 segs in 36 ms
+12-11 22:16:21.437  4081  4138 I PTSABR  : rn=13 itag=140 t=76323 -> 51608 B, 3 segs in 64 ms
+12-11 22:16:21.490  4081  4137 I PTSABR  : rn=14 itag=137 t=84000 -> 92868 B, 3 segs in 31 ms
+12-11 22:16:21.550  4081  4138 I PTSABR  : rn=15 itag=140 t=88375 -> 7444 B, 1 segs in 52 ms
+12-11 22:16:24.865  4081  4107 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:16:27.637  4918  4918 I ExoPlayerImpl: Init 41ce8e3 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 22:16:28.814  4918  4966 I PTSABR  : rn=0 itag=248 init -> 79831 B, 3 segs in 18 ms
+12-11 22:16:28.815  4918  4939 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:16:28.831  4918  4967 I PTSABR  : rn=1 itag=251 init -> 69292 B, 3 segs in 15 ms
+12-11 22:16:29.044  4918  4966 I PTSABR  : rn=2 itag=248 t=6000 -> 81766 B, 3 segs in 16 ms
+12-11 22:16:29.131  4918  4918 I PTPLAY  : first frame after 1298 ms, format=180p · vp9
+12-11 22:16:29.652  4918  4967 I PTSABR  : rn=3 itag=251 t=11981 -> 71245 B, 3 segs in 143 ms
+12-11 22:16:29.725  4918  4966 I PTSABR  : rn=4 itag=248 t=12000 -> 88115 B, 3 segs in 67 ms
+12-11 22:16:29.948  4918  4966 I PTSABR  : rn=5 itag=248 t=18000 -> 85089 B, 3 segs in 27 ms
+12-11 22:16:29.976  4918  4967 I PTSABR  : rn=6 itag=251 t=23981 -> 71284 B, 3 segs in 21 ms
+12-11 22:16:30.000  4918  4966 I PTSABR  : rn=7 itag=248 t=24000 -> 85030 B, 3 segs in 24 ms
+12-11 22:16:30.076  4918  4966 I PTSABR  : rn=8 itag=248 t=30000 -> 85684 B, 3 segs in 15 ms
+12-11 22:16:30.116  4918  4967 I PTSABR  : rn=9 itag=251 t=35981 -> 71123 B, 3 segs in 33 ms
+12-11 22:16:30.164  4918  4966 I PTSABR  : rn=10 itag=248 t=36000 -> 84891 B, 3 segs in 43 ms
+12-11 22:16:49.292  4918  4966 I PTSABR  : rn=11 itag=248 t=48000 -> 86966 B, 3 segs in 25 ms
+12-11 22:16:49.359  4918  4967 I PTSABR  : rn=12 itag=251 t=47981 -> 71129 B, 3 segs in 50 ms
+12-11 22:16:49.408  4918  4966 I PTSABR  : rn=13 itag=248 t=54000 -> 86086 B, 3 segs in 37 ms
+12-11 22:16:49.489  4918  4967 I PTSABR  : rn=14 itag=251 t=59981 -> 71139 B, 3 segs in 70 ms
+12-11 22:16:49.558  4918  4966 I PTSABR  : rn=15 itag=248 t=60000 -> 85084 B, 3 segs in 48 ms
+12-11 22:16:49.630  4918  4966 I PTSABR  : rn=16 itag=248 t=66000 -> 83886 B, 3 segs in 24 ms
+12-11 22:16:49.676  4918  4967 I PTSABR  : rn=17 itag=251 t=71981 -> 71078 B, 3 segs in 32 ms
+12-11 22:16:49.724  4918  4966 I PTSABR  : rn=18 itag=248 t=72000 -> 85668 B, 3 segs in 16 ms
+12-11 22:16:49.783  4918  4966 I PTSABR  : rn=19 itag=248 t=78000 -> 85826 B, 3 segs in 51 ms
+12-11 22:16:49.797  4918  4967 I PTSABR  : rn=20 itag=251 t=83981 -> 35637 B, 2 segs in 9 ms
+12-11 22:16:49.846  4918  4966 I PTSABR  : rn=21 itag=248 t=84000 -> 84435 B, 3 segs in 48 ms
+12-11 22:16:55.146  4918  4940 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:16:56.065  5075  5075 I ExoPlayerImpl: Init 1d0ed0c [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 22:16:57.363  5075  5099 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:16:57.883  5075  5075 I PTPLAY  : first frame after 1587 ms, format=1080p · avc
+12-11 22:17:22.294  5075  5139 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:17:36.448  6131  6131 I ExoPlayerImpl: Init 1d682e0 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 22:17:38.279  6131  6153 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:17:38.336  6131  6131 I PTPLAY  : first frame after 1660 ms, format=1080p · avc
+12-11 22:18:06.556  6131  6158 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:18:32.111  6131  6158 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:19:01.416  6131  6158 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:19:26.783  6131  6154 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:19:32.010  6131  6131 I PTPLAY  : back: close menu
+12-11 22:19:54.439  6131  6154 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:20:05.895 10151 10200 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 22:20:05.895 10151 10200 E AndroidRuntime: Process: com.android.tv, PID: 10151
+12-11 22:20:21.620  6131  6131 I PTPLAY  : back: close menu
+12-11 22:20:22.777  6131  6154 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:20:30.625  6131  6131 I PTPLAY  : back: close menu
+12-11 22:20:37.862 11395 11440 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 22:20:37.862 11395 11440 E AndroidRuntime: Process: com.android.tv, PID: 11395
+12-11 22:20:45.284  6131  6131 I PTPLAY  : back: hide controls
+12-11 22:20:50.814  6131  6158 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:21:16.504  6131  6158 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:21:28.525  6131  6131 I PTPLAY  : back: close up next
+12-11 22:21:39.044 13708 13749 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 22:21:39.044 13708 13749 E AndroidRuntime: Process: com.android.tv, PID: 13708
+12-11 22:21:41.825  6131  6154 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:21:42.719  6131  6131 I PTPLAY  : back: hide controls
+12-11 22:21:55.906  6131  6131 I PTPLAY  : back: exit
+12-11 22:21:56.025  6131  6131 I ExoPlayerImpl: Release 1d682e0 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.dash, media3.datasource.okhttp, media3.datasource, media3.extractor]
+12-11 22:22:05.701 14531 14531 I ExoPlayerImpl: Init 152845e [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 22:22:07.473 14531 14557 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:22:07.479 14531 14531 I PTPLAY  : first frame after 1561 ms, format=720p · avc
+12-11 22:22:31.966 14531 14557 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:22:53.799 14531 14531 I PTPLAY  : back: close menu
+12-11 22:22:58.030 14531 14556 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:23:26.822 14531 14557 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:23:42.303 17017 17069 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 22:23:42.303 17017 17069 E AndroidRuntime: Process: com.android.tv, PID: 17017
+12-11 22:23:45.766 14531 14531 I PTPLAY  : back: close menu
+12-11 22:23:45.769 14531 14531 I PTPLAY  : back: close menu
+12-11 22:23:48.609 14531 14531 I PTPLAY  : back: hide controls
+12-11 22:23:53.032 14531 14556 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:23:59.215 14531 14531 I PTPLAY  : back: hide controls
+12-11 22:24:18.135 14531 14557 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:24:23.088 18110 18133 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:24:46.421 18110 18134 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:25:16.385 18110 18134 I PTREMOTE: command 11 video=null t=0 from null
+12-11 22:25:44.440 18110 18134 I PTREMOTE: command 11 video=null t=0 from null
