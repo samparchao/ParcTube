@@ -229,7 +229,8 @@ object YouTubeRepository {
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
     private fun MediaGroup.toShelf(fallbackTitle: String): Shelf? {
-        val videos = mediaItems.orEmpty().mapNotNull { it.toVideo() }
+        // YouTube sometimes lists the same video twice in a shelf.
+        val videos = mediaItems.orEmpty().mapNotNull { it.toVideo() }.distinctBy { it.kind to it.id }
         if (videos.isEmpty()) return null
         return Shelf(title?.takeIf { it.isNotBlank() } ?: fallbackTitle, videos).also { it.source = this }
     }

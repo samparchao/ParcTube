@@ -80,7 +80,7 @@ fun VideoGrid(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        itemsIndexed(videos, key = { _, v -> v.kind.name + v.id }) { index, v ->
+        itemsIndexed(videos, key = { i, v -> "$i:" + v.kind.name + v.id }) { index, v ->
             VideoCard(
                 v,
                 onClick = { onOpen(v) },

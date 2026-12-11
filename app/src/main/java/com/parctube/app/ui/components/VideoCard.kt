@@ -181,7 +181,7 @@ fun ShelfRow(
                 contentPadding = PaddingValues(horizontal = startPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                itemsIndexed(shelf.videos, key = { _, v -> v.kind.name + v.id }) { index, video ->
+                itemsIndexed(shelf.videos, key = { i, v -> "$i:" + v.kind.name + v.id }) { index, video ->
                     VideoCard(
                         video,
                         onClick = { onOpen(video) },

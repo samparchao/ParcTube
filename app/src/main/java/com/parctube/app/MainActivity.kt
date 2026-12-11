@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
         // `adb shell am start -n com.parctube.app/.MainActivity -e video <id>` opens a video
         // directly (used by the emulator tests).
         val startVideo = intent?.getStringExtra("video")
+        intent?.getLongExtra("osdTimeoutMs", 0L)?.takeIf { it > 0 }?.let { com.parctube.app.player.PlayerTuning.osdTimeoutMs = it }
         setContent { ParcTheme { App(startVideo = startVideo, onExit = ::finish) } }
     }
 }

@@ -95,7 +95,7 @@ fun HomeScreen(onOpen: (Video) -> Unit, onSignIn: () -> Unit, vm: HomeViewModel 
                                 }
                             }
                         }
-                        itemsIndexed(shelves, key = { _, s -> s.title }) { index, shelf ->
+                        itemsIndexed(shelves, key = { i, s -> "$i-${s.title}" }) { index, shelf ->
                             ShelfRow(
                                 shelf,
                                 onOpen = onOpen,

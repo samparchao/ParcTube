@@ -93,6 +93,11 @@ private enum class Panel(val title: String, val parent: Panel? = null) {
 /** The bottom control row, left to right. */
 private enum class Control { Play, Previous, Next, Like, Subscribe, Channel, Format, Speed, Captions, Chapters, Skip, Sleep, Queue, More }
 
+/** Tunables; the emulator tests lengthen the auto-hide because screenshots there take seconds. */
+object PlayerTuning {
+    var osdTimeoutMs = 5_000L
+}
+
 private val PlayerAccent = Color(0xFFB98CFF)
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
@@ -136,7 +141,7 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
     // Auto-hide the controls while playing and nothing is open.
     LaunchedEffect(lastInput, osd, panel, relatedOpen, ui.isPlaying, seekMs) {
         if (osd && panel == null && !relatedOpen && ui.isPlaying && seekMs == null) {
-            delay(5_000)
+            delay(PlayerTuning.osdTimeoutMs)
             osd = false
             autoHiddenAt = System.currentTimeMillis()
         }

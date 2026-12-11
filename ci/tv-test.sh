@@ -21,9 +21,11 @@ start; sleep 35; shot home
 
 log "Player with a test stream; controls hide by themselves"
 start -e video "$TEST"; sleep 25; shot player-autohidden
-log "OK shows the controls with Pause focused; OK pauses (paused, the controls stay up)"
-keys DPAD_CENTER; sleep 2; shot osd-focus-pause
+log "Restart with a 60 s auto-hide: screenshots take seconds on this emulator"
+start -e video "$TEST" --el osdTimeoutMs 60000; sleep 25
+log "OK pauses (Pause is focused when the player opens)"
 keys DPAD_CENTER; sleep 2; shot paused
+keys DPAD_CENTER; sleep 2; shot playing-again
 log "Right x11 to the last button (More), then Right wraps to Play"
 keys DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; sleep 2; shot osd-last-control
 keys DPAD_RIGHT; sleep 2; shot osd-wrapped-to-play
@@ -47,9 +49,10 @@ log "Down shows Up next"
 keys DPAD_DOWN; sleep 3; shot up-next-row
 keys DPAD_RIGHT DPAD_RIGHT; sleep 2; shot up-next-moved
 keys BACK; sleep 2; shot back-closes-up-next
-log "Resume, let the controls hide, then Back twice quickly-ish (see PTPLAY back: lines)"
-keys MEDIA_PLAY_PAUSE; sleep 7; keys BACK; sleep 2; shot after-back-following-autohide
-keys BACK; sleep 4; shot exited-to-home
+log "Back from hidden controls leaves the video; Home must still work"
+keys BACK; sleep 2; shot controls-hidden
+keys BACK; sleep 5; shot exited-to-home
+keys DPAD_RIGHT DPAD_RIGHT; sleep 3; shot home-still-alive
 
 adb logcat -d > $OUT/logcat-full.txt
 grep -E "PTFMT|PTPLAY|AndroidRuntime: (FATAL|Process)|FATAL|ExoPlayerImpl" $OUT/logcat-full.txt > $OUT/logcat-player.txt
