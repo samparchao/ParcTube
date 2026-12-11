@@ -29,8 +29,6 @@ for i in 1 2 3 4; do key DPAD_RIGHT 1; done
 shot osd-format-button
 key DPAD_CENTER 3; shot format-panel
 key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 4; shot format-picked
-log "Back from the control row hides controls; Back again exits? (should not, first check auto-hide guard)"
-key DPAD_CENTER 2
 log "Menu > Video format, then Back steps out one level at a time"
 key MENU 3; shot more-panel
 key DPAD_CENTER 3; shot more-format-subpanel
