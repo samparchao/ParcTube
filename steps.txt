@@ -1,0 +1,33 @@
+== Home (signed out)
+shot 1 home
+== Player with a test stream; controls hide by themselves
+shot 2 player-autohidden
+== OK shows the controls with Pause focused; OK pauses (paused, the controls stay up)
+shot 3 osd-focus-pause
+shot 4 paused
+== Right x11 to the last button (More), then Right wraps to Play
+shot 5 osd-last-control
+shot 6 osd-wrapped-to-play
+== Video format: Play > Previous > Next > Like > Format, OK
+shot 7 format-panel
+== Pick the 720p format (two rows down)
+shot 8 format-picked
+== Format panel again: the picked one is marked and focused; Back closes it, focus back on the Format button
+shot 9 format-panel-again
+shot 10 back-to-format-button
+== Speed: Right from Format, OK, pick 1.5x (two down from 1x)
+shot 11 speed-panel
+shot 12 speed-picked
+== Menu > Video format, then Back steps out one level at a time
+shot 13 more-panel
+shot 14 more-format-subpanel
+shot 15 back1-more-panel
+shot 16 back2-osd
+shot 17 back3-hidden
+== Down shows Up next
+shot 18 up-next-row
+shot 19 up-next-moved
+shot 20 back-closes-up-next
+== Resume, let the controls hide, then Back twice quickly-ish (see PTPLAY back: lines)
+shot 21 after-back-following-autohide
+shot 22 exited-to-home

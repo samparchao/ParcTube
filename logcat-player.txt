@@ -1,0 +1,12 @@
+12-11 13:10:46.959  4108  4108 I ExoPlayerImpl: Init 116a253 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 13:10:48.561  4108  4108 I PTPLAY  : first frame after 1399 ms, format=1080p · avc
+12-11 13:12:28.701  4108  4108 I PTPLAY  : first frame after 1208 ms, format=1080p · avc
+12-11 13:12:48.825  4108  4108 I PTPLAY  : back: exit
+12-11 13:12:48.918  4108  4108 I ExoPlayerImpl: Release 116a253 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.dash, media3.datasource.okhttp, media3.datasource, media3.extractor]
+12-11 13:12:51.727  4108  4108 I ExoPlayerImpl: Init 53f530e [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 13:13:05.057  4108  4108 I PTPLAY  : back: close menu
+12-11 13:13:07.382  4108  4108 I PTPLAY  : back: close menu
+12-11 13:13:09.697  4108  4108 I PTPLAY  : back: exit
+12-11 13:13:09.719  4108  4108 I ExoPlayerImpl: Release 53f530e [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.dash, media3.datasource.okhttp, media3.datasource, media3.extractor]
+12-11 13:13:12.941  4108  4108 E AndroidRuntime: FATAL EXCEPTION: main
+12-11 13:13:12.941  4108  4108 E AndroidRuntime: Process: com.parctube.app, PID: 4108
