@@ -1,0 +1,45 @@
+12-11 21:59:16.103  3936  3954 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 21:59:17.245  3974  3992 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 21:59:18.338  4013  4042 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 21:59:28.422  4121  4150 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 21:59:49.606  4206  4238 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 21:59:50.911  4279  4331 I PTSABR  : rn=0 itag=137 init -> 34 B, 0 segs redirect in 15 ms
+12-11 21:59:50.926  4279  4331 I PTSABR  : rn=1 itag=137 init -> 49484 B, 3 segs in 14 ms
+12-11 21:59:50.948  4279  4332 I PTSABR  : rn=2 itag=140 init -> 52677 B, 3 segs in 20 ms
+12-11 21:59:50.978  4279  4331 I PTSABR  : rn=3 itag=137 t=6000 -> 76913 B, 3 segs in 6 ms
+12-11 21:59:51.051  4279  4331 I PTSABR  : rn=4 itag=137 t=12000 -> 90033 B, 3 segs in 5 ms
+12-11 21:59:51.122  4279  4332 I PTSABR  : rn=5 itag=140 t=12051 -> 51569 B, 3 segs in 57 ms
+12-11 21:59:51.195  4279  4279 I PTPLAY  : first frame after 811 ms, format=180p · avc
+12-11 21:59:51.273  4279  4331 I PTSABR  : rn=6 itag=137 t=18000 -> 92409 B, 3 segs in 15 ms
+12-11 21:59:51.345  4279  4332 I PTSABR  : rn=7 itag=140 t=24102 -> 51626 B, 3 segs in 5 ms
+12-11 21:59:51.371  4279  4331 I PTSABR  : rn=8 itag=137 t=24000 -> 93418 B, 3 segs in 21 ms
+12-11 21:59:51.650  4279  4331 I PTSABR  : rn=9 itag=137 t=30000 -> 93655 B, 3 segs in 9 ms
+12-11 21:59:51.765  4279  4332 I PTSABR  : rn=10 itag=140 t=36153 -> 51603 B, 3 segs in 7 ms
+12-11 21:59:51.800  4279  4331 I PTSABR  : rn=11 itag=137 t=36000 -> 93847 B, 3 segs in 10 ms
+12-11 22:00:14.046  4279  4331 I PTSABR  : rn=12 itag=137 t=78000 -> 93612 B, 3 segs in 5 ms
+12-11 22:00:14.098  4279  4332 I PTSABR  : rn=13 itag=140 t=76323 -> 51608 B, 3 segs in 50 ms
+12-11 22:00:14.125  4279  4331 I PTSABR  : rn=14 itag=137 t=84000 -> 92868 B, 3 segs in 17 ms
+12-11 22:00:14.188  4279  4332 I PTSABR  : rn=15 itag=140 t=88375 -> 7444 B, 1 segs in 50 ms
+12-11 22:00:20.408  5164  5204 I PTSABR  : rn=0 itag=251 init -> 69292 B, 3 segs in 12 ms
+12-11 22:00:20.419  5164  5203 I PTSABR  : rn=1 itag=248 init -> 79831 B, 3 segs in 5 ms
+12-11 22:00:20.597  5164  5203 I PTSABR  : rn=2 itag=248 t=6000 -> 81766 B, 3 segs in 4 ms
+12-11 22:00:21.055  5164  5204 I PTSABR  : rn=3 itag=251 t=11981 -> 71245 B, 3 segs in 19 ms
+12-11 22:00:21.061  5164  5203 I PTSABR  : rn=4 itag=248 t=12000 -> 88115 B, 3 segs in 5 ms
+12-11 22:00:21.223  5164  5203 I PTSABR  : rn=5 itag=248 t=18000 -> 85089 B, 3 segs in 83 ms
+12-11 22:00:21.449  5164  5164 I PTPLAY  : first frame after 1108 ms, format=180p · vp9
+12-11 22:00:21.488  5164  5203 I PTSABR  : rn=6 itag=248 t=24000 -> 85030 B, 3 segs in 46 ms
+12-11 22:00:21.503  5164  5204 I PTSABR  : rn=7 itag=251 t=23981 -> 71284 B, 3 segs in 13 ms
+12-11 22:00:21.672  5164  5203 I PTSABR  : rn=8 itag=248 t=30000 -> 85684 B, 3 segs in 13 ms
+12-11 22:00:21.836  5164  5204 I PTSABR  : rn=9 itag=251 t=35981 -> 71123 B, 3 segs in 26 ms
+12-11 22:00:21.875  5164  5203 I PTSABR  : rn=10 itag=248 t=36000 -> 84891 B, 3 segs in 38 ms
+12-11 22:00:41.641  5164  5203 I PTSABR  : rn=11 itag=248 t=48000 -> 86966 B, 3 segs in 26 ms
+12-11 22:00:41.677  5164  5204 I PTSABR  : rn=12 itag=251 t=47981 -> 71129 B, 3 segs in 32 ms
+12-11 22:00:41.731  5164  5203 I PTSABR  : rn=13 itag=248 t=54000 -> 86086 B, 3 segs in 14 ms
+12-11 22:00:41.805  5164  5204 I PTSABR  : rn=14 itag=251 t=59981 -> 71139 B, 3 segs in 4 ms
+12-11 22:00:41.810  5164  5203 I PTSABR  : rn=15 itag=248 t=60000 -> 85084 B, 3 segs in 5 ms
+12-11 22:00:41.841  5164  5203 I PTSABR  : rn=16 itag=248 t=66000 -> 83886 B, 3 segs in 6 ms
+12-11 22:00:41.848  5164  5204 I PTSABR  : rn=17 itag=251 t=71981 -> 71078 B, 3 segs in 4 ms
+12-11 22:00:41.854  5164  5203 I PTSABR  : rn=18 itag=248 t=72000 -> 85668 B, 3 segs in 6 ms
+12-11 22:00:41.883  5164  5203 I PTSABR  : rn=19 itag=248 t=78000 -> 85826 B, 3 segs in 5 ms
+12-11 22:00:41.928  5164  5204 I PTSABR  : rn=20 itag=251 t=83981 -> 35637 B, 2 segs in 43 ms
+12-11 22:00:41.933  5164  5203 I PTSABR  : rn=21 itag=248 t=84000 -> 84435 B, 3 segs in 5 ms
