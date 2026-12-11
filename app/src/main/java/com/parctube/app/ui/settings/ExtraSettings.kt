@@ -109,7 +109,7 @@ fun LinkTvScreen() {
                 "On your phone, open YouTube ▸ Settings ▸ Watch on TV ▸ Enter TV code, and type:",
                 color = Parc.TextSoft,
             )
-            val shown = code?.chunked(3)?.joinToString(" ") ?: if (failed) "Couldn't get a code" else "…"
+            val shown = code?.filter { it.isLetterOrDigit() }?.chunked(3)?.joinToString(" ") ?: if (failed) "Couldn't get a code" else "…"
             Text(
                 shown,
                 fontSize = if (code != null) 48.sp else 24.sp,

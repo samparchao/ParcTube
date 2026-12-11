@@ -15,7 +15,7 @@ android {
         targetSdk = 34
         // CI passes -PversionCode=<run-number based>; local builds use 3.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 3
-        versionName = "0.3." + versionCode
+        versionName = "0.4." + versionCode
         // The upstream library modules define these flavors; we build against the stable one.
         missingDimensionStrategy("default", "ststable")
         multiDexEnabled = true
