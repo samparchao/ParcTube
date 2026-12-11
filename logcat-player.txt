@@ -1,0 +1,4 @@
+12-11 12:48:20.851  4083  4083 I ExoPlayerImpl: Init 6d87231 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 12:48:22.359  4083  4083 I PTPLAY  : first frame after 1345 ms, format=856p · avc
+12-11 12:50:16.452  4083  4083 E AndroidRuntime: FATAL EXCEPTION: main
+12-11 12:50:16.452  4083  4083 E AndroidRuntime: Process: com.parctube.app, PID: 4083

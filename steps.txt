@@ -1,0 +1,24 @@
+== Home (signed out)
+shot 1 home
+== Player with a test stream
+shot 2 player-osd-start
+shot 3 player-osd-autohidden
+shot 4 osd-focus-play
+shot 5 osd-last-control
+shot 6 osd-wrapped-to-play
+== Video format panel (Play, Previous, Next, Like, Format)
+shot 7 osd-format-button
+shot 8 format-panel
+shot 9 format-picked
+== Menu > Video format, then Back steps out one level at a time
+shot 10 more-panel
+shot 11 more-format-subpanel
+shot 12 back1-more-panel
+shot 13 back2-osd
+shot 14 back3-hidden
+== Down shows Up next
+shot 15 up-next-row
+shot 16 back-closes-up-next
+== Auto-hide guard: wait for the controls to hide, Back right away must not exit
+shot 17 guard-still-in-player
+shot 18 exited-to-home
