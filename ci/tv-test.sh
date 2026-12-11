@@ -81,7 +81,7 @@ keys BACK BACK; sleep 2
 log "NEW: remapped keys: Red = like, hold OK (controls hidden) = Up next"
 keys BACK; sleep 2
 keys PROG_RED; sleep 2; shot red-key-like
-keys BACK; sleep 2; keys BACK; sleep 1
+keys BACK; sleep 2
 adb shell input keyevent --longpress DPAD_CENTER; sleep 3; shot hold-ok-up-next
 log "NEW: card menu on Home (hold OK), channel groups page"
 start; sleep 35
@@ -92,7 +92,7 @@ log "NEW: Notifications tab, Settings (accounts, phone & remote), Remote buttons
 keys DPAD_LEFT; sleep 2; keys DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 6; shot notifications-tab
 keys DPAD_LEFT; sleep 2; keys DPAD_DOWN DPAD_DOWN DPAD_CENTER; sleep 4; shot settings-top
 keys DPAD_RIGHT; sleep 1; keys DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; sleep 2; shot settings-phone-remote
-keys DPAD_DOWN DPAD_DOWN; sleep 1; shot settings-remote-buttons-row
+keys DPAD_DOWN; sleep 1; shot settings-remote-buttons-row
 keys DPAD_CENTER; sleep 3; shot keymap-screen
 keys DPAD_CENTER; sleep 2; shot keymap-changed
 keys BACK; sleep 2

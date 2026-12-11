@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -765,6 +766,9 @@ private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, 
         return
     }
     val first = remember(panel) { FocusRequester() }
+    // Row of "More" that opened the current sub-menu: Back lands on it again, not on the top row.
+    var moreReturn by remember { mutableStateOf(0) }
+    val listState = remember(panel) { LazyListState(if (panel == Panel.More) (moreReturn - 4).coerceAtLeast(0) else 0) }
     LaunchedEffect(panel) { delay(50); runCatching { first.requestFocus() } }
     val queue by PlaybackQueue.items.collectAsState()
     val settings by Settings.values.collectAsState()
@@ -777,7 +781,7 @@ private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text((if (sub) "‹  " else "") + panel.title, style = MaterialTheme.typography.titleMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             // Focus starts on the current choice (or the first row), as in SmartTube.
             var firstUsed = false
             fun mod(isCurrent: Boolean = false, last: Boolean = false): Modifier =
@@ -788,39 +792,42 @@ private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, 
             }
             when (panel) {
                 Panel.More -> {
-                    val m = mod(last = true)
-                    item { Option("Video format", ui.formatLabel, m) { onPanel(Panel.MoreFormat) } }
-                    item { Option("Audio track", null) { onPanel(Panel.Audio) } }
-                    item { Option("Speed", "${fmtSpeed(ui.speed)}×") { onPanel(Panel.MoreSpeed) } }
-                    item { Option("Captions", null) { onPanel(Panel.MoreCaptions) } }
-                    item { Option("Skip sponsors", if (ui.skipEnabled) "On" else "Off") { controller.setSkipEnabled(!ui.skipEnabled) } }
-                    item {
-                        Option("Normalize loudness", if (settings.normalizeLoudness) "On" else "Off") {
-                            Settings.update { it.copy(normalizeLoudness = !it.normalizeLoudness) }
-                        }
+                    // Each row knows its index; a row that opens a sub-menu remembers it so Back returns there.
+                    var n = -1
+                    fun row(title: String, value: String?, onClick: (Int) -> Unit) {
+                        n++
+                        val i = n
+                        val m = mod(isCurrent = i == moreReturn)
+                        item { Option(title, value, m) { onClick(i) } }
                     }
-                    item {
-                        Option("Adaptive quality", if (settings.adaptiveQuality) "On" else "Off · fixed format") {
-                            Settings.update { it.copy(adaptiveQuality = !it.adaptiveQuality) }
-                        }
+                    fun sub(title: String, value: String?, target: Panel) = row(title, value) { i -> moreReturn = i; onPanel(target) }
+                    sub("Video format", ui.formatLabel, Panel.MoreFormat)
+                    sub("Audio track", null, Panel.Audio)
+                    sub("Speed", "${fmtSpeed(ui.speed)}×", Panel.MoreSpeed)
+                    sub("Captions", null, Panel.MoreCaptions)
+                    row("Skip sponsors", if (ui.skipEnabled) "On" else "Off") { controller.setSkipEnabled(!ui.skipEnabled) }
+                    row("Normalize loudness", if (settings.normalizeLoudness) "On" else "Off") {
+                        Settings.update { it.copy(normalizeLoudness = !it.normalizeLoudness) }
                     }
-                    item { Option("Sleep timer", null) { onPanel(Panel.MoreSleep) } }
-                    item { Option("Queue & up next", "${queue.size} queued") { onPanel(Panel.MoreQueue) } }
-                    item {
-                        Option("Repeat & shuffle", REPEAT_MODES.firstOrNull { it.first == settings.repeatMode }?.second.orEmpty() +
-                            if (settings.shuffle) " · shuffle" else "") { onPanel(Panel.Repeat) }
+                    row("Adaptive quality", if (settings.adaptiveQuality) "On" else "Off · fixed format") {
+                        Settings.update { it.copy(adaptiveQuality = !it.adaptiveQuality) }
                     }
-                    item { Option("Video zoom", ZOOM_LABELS[settings.videoZoom]) { onPanel(Panel.Zoom) } }
-                    item { Option("Volume boost", if (settings.volumeBoost <= 100) "Off" else "${settings.volumeBoost}%") { onPanel(Panel.Boost) } }
-                    item { Option("Caption style", null) { onPanel(Panel.CaptionStyle) } }
-                    if (ui.video?.id?.contains("test:") != true) item { Option("Save to playlist", null) { onPanel(Panel.MorePlaylist) } }
-                    if (ui.commentsKey != null) item { Option("Comments", null) { onPanel(Panel.MoreComments) } }
-                    if (ui.liveChatKey != null) item { Option("Live chat", "show / hide") { onChat() } }
-                    if (ui.bell.isNotEmpty()) item { Option("Channel notifications", ui.bell.firstOrNull { it.selected }?.title) { onPanel(Panel.Bell) } }
-                    item {
-                        Option("Auto frame rate", if (settings.autoFrameRate) "On" else "Off") {
-                            Settings.update { it.copy(autoFrameRate = !it.autoFrameRate) }
-                        }
+                    sub("Sleep timer", null, Panel.MoreSleep)
+                    sub("Queue & up next", "${queue.size} queued", Panel.MoreQueue)
+                    sub(
+                        "Repeat & shuffle",
+                        REPEAT_MODES.firstOrNull { it.first == settings.repeatMode }?.second.orEmpty() + if (settings.shuffle) " · shuffle" else "",
+                        Panel.Repeat,
+                    )
+                    sub("Video zoom", ZOOM_LABELS[settings.videoZoom], Panel.Zoom)
+                    sub("Volume boost", if (settings.volumeBoost <= 100) "Off" else "${settings.volumeBoost}%", Panel.Boost)
+                    sub("Caption style", null, Panel.CaptionStyle)
+                    if (ui.video?.id?.contains("test:") != true) sub("Save to playlist", null, Panel.MorePlaylist)
+                    if (ui.commentsKey != null) sub("Comments", null, Panel.MoreComments)
+                    if (ui.liveChatKey != null) row("Live chat", "show / hide") { onChat() }
+                    if (ui.bell.isNotEmpty()) sub("Channel notifications", ui.bell.firstOrNull { it.selected }?.title, Panel.Bell)
+                    row("Auto frame rate", if (settings.autoFrameRate) "On" else "Off") {
+                        Settings.update { it.copy(autoFrameRate = !it.autoFrameRate) }
                     }
                     item {
                         Text(
