@@ -315,7 +315,7 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
                 if (!osd && panel == null && ui.error == null && (e.key == Key.DirectionCenter || e.key == Key.Enter)) {
                     if (e.type == KeyEventType.KeyDown) {
                         if (e.nativeKeyEvent.repeatCount == 0) { okDown = true; okLongFired = false }
-                        else if (e.nativeKeyEvent.repeatCount >= 2 && okDown && !okLongFired) {
+                        else if (e.nativeKeyEvent.repeatCount >= 1 && okDown && !okLongFired) {
                             okLongFired = true
                             runAction(settings.keyMap["ok_long"])
                         }
