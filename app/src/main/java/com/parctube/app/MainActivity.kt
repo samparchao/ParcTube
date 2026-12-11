@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -77,6 +78,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
     Search("Search", Icons.Filled.Search),
     Subscriptions("Subscriptions", Icons.Filled.List),
+    Notifications("Notifications", Icons.Filled.Notifications),
     Library("Library", Icons.Filled.Star),
     Settings("Settings", Icons.Filled.Settings),
 }
@@ -85,9 +87,11 @@ sealed interface Route {
     data class Main(val tab: Tab) : Route
     data class ChannelPage(val id: String, val name: String) : Route
     data class Playlist(val item: Video) : Route
-    data class Player(val video: Video) : Route
+    data class Player(val video: Video, val startAtMs: Long? = null) : Route
     data object SignIn : Route
     data object DeviceInfo : Route
+    data object KeyMap : Route
+    data object LinkTv : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -147,9 +151,12 @@ private fun App(startVideo: String? = null, onExit: () -> Unit) {
                 onChannel = { push(Route.ChannelPage(it.id, it.name)) },
                 onSignIn = { push(Route.SignIn) },
                 onDeviceInfo = { push(Route.DeviceInfo) },
+                onKeyMap = { push(Route.KeyMap) },
+                onLinkTv = { push(Route.LinkTv) },
             )
             is Route.Player -> PlayerScreen(
                 video = top.video,
+                startAtMs = top.startAtMs,
                 onExit = ::pop,
                 onOpenChannel = { id, name -> stack[stack.lastIndex] = Route.ChannelPage(id, name) },
             )
@@ -157,6 +164,18 @@ private fun App(startVideo: String? = null, onExit: () -> Unit) {
             is Route.Playlist -> PlaylistScreen(top.item, onOpen = open)
             Route.SignIn -> SignInScreen(onSignedIn = ::pop)
             Route.DeviceInfo -> DeviceInfoScreen()
+            Route.KeyMap -> com.parctube.app.ui.settings.KeyMapScreen()
+            Route.LinkTv -> com.parctube.app.ui.settings.LinkTvScreen()
+        }
+    }
+    com.parctube.app.ui.components.CardMenuHost(onOpenChannel = { id, name -> push(Route.ChannelPage(id, name)) })
+    // Videos sent from a phone ("Link with TV code") open the player.
+    LaunchedEffect(Unit) {
+        com.parctube.app.remote.RemoteControl.openRequests.collect { req ->
+            val current = stack.last()
+            if (current is Route.Player && current.video.id == req.videoId) return@collect
+            if (current is Route.Player) stack[stack.lastIndex] = Route.Player(Video(id = req.videoId, title = "", channel = ""), req.positionMs)
+            else push(Route.Player(Video(id = req.videoId, title = "", channel = ""), req.positionMs))
         }
     }
 }
@@ -173,6 +192,8 @@ private fun MainShell(
     onChannel: (Channel) -> Unit,
     onSignIn: () -> Unit,
     onDeviceInfo: () -> Unit,
+    onKeyMap: () -> Unit,
+    onLinkTv: () -> Unit,
 ) {
     val account by YouTubeRepository.accountVersion.collectAsState()
     var pinned by remember { mutableStateOf(emptyList<Channel>()) }
@@ -240,8 +261,9 @@ private fun MainShell(
                 Tab.Home -> HomeScreen(onOpen = onOpen, onSignIn = onSignIn)
                 Tab.Search -> SearchScreen(onOpen = onOpen)
                 Tab.Subscriptions -> SubscriptionsScreen(onOpen = onOpen)
+                Tab.Notifications -> com.parctube.app.ui.browse.NotificationsScreen(onOpen = onOpen)
                 Tab.Library -> LibraryScreen(onOpen = onOpen)
-                Tab.Settings -> SettingsScreen(onAccount = onSignIn, onDeviceInfo = onDeviceInfo)
+                Tab.Settings -> SettingsScreen(onAccount = onSignIn, onDeviceInfo = onDeviceInfo, onKeyMap = onKeyMap, onLinkTv = onLinkTv)
             }
         }
     }

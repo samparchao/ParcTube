@@ -77,6 +77,7 @@ import com.parctube.app.data.Video
 import com.parctube.app.ui.components.formatDuration
 import com.parctube.app.ui.theme.Parc
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,12 +87,16 @@ private enum class Panel(val title: String, val parent: Panel? = null) {
     More("Player options"),
     Speed("Speed"), Format("Video format"), Captions("Captions"), Chapters("Chapters"),
     Sleep("Sleep timer"), Queue("Queue & up next"),
+    Comments("Comments"), Playlist("Save to playlist"),
     Audio("Audio track", More), MoreSpeed("Speed", More), MoreFormat("Video format", More),
     MoreCaptions("Captions", More), MoreSleep("Sleep timer", More), MoreQueue("Queue & up next", More),
+    Repeat("Repeat & shuffle", More), Zoom("Video zoom", More), Boost("Volume boost", More),
+    CaptionStyle("Caption style", More), Bell("Channel notifications", More), MorePlaylist("Save to playlist", More),
+    MoreComments("Comments", More),
 }
 
 /** The bottom control row, left to right. */
-private enum class Control { Play, Previous, Next, Like, Subscribe, Channel, Format, Speed, Captions, Chapters, Skip, Sleep, Queue, More }
+private enum class Control { Play, Previous, Next, Like, Subscribe, Channel, Format, Speed, Captions, Chapters, Skip, Sleep, Queue, Comments, Save, More }
 
 /** Tunables; the emulator tests lengthen the auto-hide because screenshots there take seconds. */
 object PlayerTuning {
@@ -99,6 +104,35 @@ object PlayerTuning {
 }
 
 private val PlayerAccent = Color(0xFFB98CFF)
+
+/** Remote keys that can be remapped (Settings.KEYS), by Android key code. */
+private val KEY_NAMES = mapOf(
+    AndroidKeyEvent.KEYCODE_MENU to "menu", AndroidKeyEvent.KEYCODE_PROG_RED to "red", AndroidKeyEvent.KEYCODE_PROG_GREEN to "green",
+    AndroidKeyEvent.KEYCODE_PROG_YELLOW to "yellow", AndroidKeyEvent.KEYCODE_PROG_BLUE to "blue",
+    AndroidKeyEvent.KEYCODE_CHANNEL_UP to "channel_up", AndroidKeyEvent.KEYCODE_CHANNEL_DOWN to "channel_down",
+    AndroidKeyEvent.KEYCODE_INFO to "info", AndroidKeyEvent.KEYCODE_GUIDE to "info",
+)
+
+private val ZOOM_LABELS = mapOf("fit" to "Fit", "zoom" to "Zoom to fill", "stretch" to "Stretch")
+private val REPEAT_MODES = listOf(
+    "off" to "Off (autoplay setting)", "one" to "Repeat this video", "all" to "Repeat list", "pause" to "Stop after each video",
+)
+private val BOOSTS = listOf(100, 150, 200, 250, 300)
+private val CAPTION_SIZES = listOf(0.75f to "Small", 1f to "Normal", 1.3f to "Large", 1.6f to "Extra large")
+private val CAPTION_COLORS = listOf("white" to "White", "yellow" to "Yellow")
+private val CAPTION_BACKGROUNDS = listOf("none" to "None", "shadow" to "Outline", "dim" to "Dim box", "black" to "Black box")
+
+private fun captionStyle(color: String, background: String): androidx.media3.ui.CaptionStyleCompat {
+    val fg = if (color == "yellow") android.graphics.Color.YELLOW else android.graphics.Color.WHITE
+    val bg = when (background) {
+        "dim" -> 0x99000000.toInt()
+        "black" -> android.graphics.Color.BLACK
+        else -> android.graphics.Color.TRANSPARENT
+    }
+    val edge = if (background == "none" || background == "shadow") androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
+    else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
+    return androidx.media3.ui.CaptionStyleCompat(fg, bg, android.graphics.Color.TRANSPARENT, edge, android.graphics.Color.BLACK, null)
+}
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
 /**
@@ -111,14 +145,33 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f,
  * Back steps out one level at a time: sub-menu, menu, Up next row, controls, then the video.
  */
 @Composable
-fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, String) -> Unit) {
+fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, String) -> Unit, startAtMs: Long? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val controller = remember { PlayerController(context, scope) }
     DisposableEffect(Unit) { onDispose { controller.release() } }
-    LaunchedEffect(video.id) { controller.play(video) }
+    LaunchedEffect(video.id, startAtMs) { controller.play(video, startAtMs = startAtMs) }
+
+    // Phones linked with "Link with TV code" control this player.
+    DisposableEffect(Unit) {
+        com.parctube.app.remote.RemoteControl.target = object : com.parctube.app.remote.RemoteControl.Target {
+            override fun play() = controller.player.play()
+            override fun pause() = controller.player.pause()
+            override fun seekTo(ms: Long) = controller.seekTo(ms)
+            override fun next() = controller.playNext()
+            override fun previous() = controller.restartOrPrevious()
+            override fun stop() = onExit()
+            override fun state() = Triple(controller.player.currentPosition, controller.player.duration.coerceAtLeast(0), controller.player.isPlaying)
+        }
+        onDispose { com.parctube.app.remote.RemoteControl.target = null }
+    }
 
     val ui by controller.ui.collectAsState()
+    LaunchedEffect(ui.video?.id, ui.durationMs > 0) {
+        val v = ui.video ?: return@LaunchedEffect
+        if (ui.durationMs > 0) com.parctube.app.remote.RemoteControl.postStarted(v.id, ui.positionMs, ui.durationMs, ui.isPlaying)
+    }
+    LaunchedEffect(ui.isPlaying) { com.parctube.app.remote.RemoteControl.postState() }
     var osd by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var relatedOpen by remember { mutableStateOf(false) }
@@ -129,6 +182,24 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
     // The control that opened the current panel gets focus back when it closes.
     var returnTo by remember { mutableStateOf(Control.Play) }
     var backDown by remember { mutableStateOf(false) }
+    var chatOpen by remember { mutableStateOf(false) }
+    // Hold OK while the controls are hidden: a remappable action instead of showing them.
+    var okDown by remember { mutableStateOf(false) }
+    var okLongFired by remember { mutableStateOf(false) }
+    val settings by Settings.values.collectAsState()
+
+    // Auto frame rate: match the TV's refresh rate to the video, restore it on the way out.
+    val activity = context as? android.app.Activity
+    val afr = remember { activity?.let { AutoFrameRate(it) } }
+    LaunchedEffect(ui.videoFps, settings.autoFrameRate) {
+        if (settings.autoFrameRate && ui.videoFps > 0f && afr != null) {
+            if (afr.apply(ui.videoFps) && controller.player.isPlaying) {
+                // Give the TV a moment to re-sync before playing on, so the first seconds aren't lost.
+                controller.player.pause(); delay(2_500); controller.player.play()
+            }
+        } else if (!settings.autoFrameRate) afr?.restore()
+    }
+    DisposableEffect(Unit) { onDispose { afr?.restore() } }
 
     val root = remember { FocusRequester() }
     val seekBar = remember { FocusRequester() }
@@ -180,6 +251,41 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
         panel = p
     }
 
+    /** A remapped remote button's action (see Settings.KEY_ACTIONS). */
+    fun runAction(action: String?) {
+        if (action == null || action == "none") return
+        osd = true
+        when (action) {
+            "options" -> if (panel == Panel.More) panel = null else open(Panel.More, Control.More)
+            "format" -> open(Panel.Format, Control.Format)
+            "speed" -> open(Panel.Speed, Control.Speed)
+            "captions" -> open(Panel.Captions, Control.Captions)
+            "comments" -> if (ui.commentsKey != null) open(Panel.Comments, Control.Comments) else controller.toast("No comments for this video")
+            "chat" -> if (ui.liveChatKey != null) chatOpen = !chatOpen else controller.toast("No live chat for this video")
+            "like" -> controller.toggleLike()
+            "subscribe" -> controller.toggleSubscribe()
+            "playlist" -> open(Panel.Playlist, Control.Save)
+            "up_next" -> if (ui.upNext.isNotEmpty()) relatedOpen = true
+            "zoom" -> {
+                val modes = listOf("fit", "zoom", "stretch")
+                val next = modes[(modes.indexOf(settings.videoZoom) + 1) % modes.size]
+                Settings.update { it.copy(videoZoom = next) }
+                controller.toast("Video zoom: " + ZOOM_LABELS.getValue(next))
+                osd = false
+            }
+            "next" -> controller.playNext()
+            "previous" -> controller.restartOrPrevious()
+            "skip_30" -> seekStep(30_000, 0)
+            "back_30" -> seekStep(-30_000, 0)
+            "repeat" -> {
+                val next = REPEAT_MODES[(REPEAT_MODES.indexOfFirst { it.first == settings.repeatMode } + 1) % REPEAT_MODES.size]
+                controller.setRepeat(next.first)
+                controller.toast("Repeat: ${next.second}")
+            }
+            else -> Unit
+        }
+    }
+
     fun back() {
         lastInput = System.currentTimeMillis()
         val action = when {
@@ -205,6 +311,20 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
             .onPreviewKeyEvent { e ->
                 // Back acts on release, and only for a press that started here, so a long or
                 // repeated press can't skip several levels at once.
+                // OK while the controls are hidden: short press shows them, holding it runs the "Hold OK" action.
+                if (!osd && panel == null && ui.error == null && (e.key == Key.DirectionCenter || e.key == Key.Enter)) {
+                    if (e.type == KeyEventType.KeyDown) {
+                        if (e.nativeKeyEvent.repeatCount == 0) { okDown = true; okLongFired = false }
+                        else if (e.nativeKeyEvent.repeatCount >= 2 && okDown && !okLongFired) {
+                            okLongFired = true
+                            runAction(settings.keyMap["ok_long"])
+                        }
+                    } else if (e.type == KeyEventType.KeyUp && okDown) {
+                        okDown = false
+                        if (!okLongFired) { lastInput = System.currentTimeMillis(); osd = true }
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (e.key == Key.Back || e.key == Key.Escape) {
                     if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) backDown = true
                     if (e.type == KeyEventType.KeyUp && backDown) { backDown = false; back() }
@@ -221,17 +341,16 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
                     AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> { osd = true; seekStep(-30_000, repeat); return@onPreviewKeyEvent true }
                     AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> { controller.playNext(); return@onPreviewKeyEvent true }
                     AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS -> { controller.restartOrPrevious(); return@onPreviewKeyEvent true }
-                    AndroidKeyEvent.KEYCODE_MENU -> {
-                        osd = true
-                        if (panel == Panel.More) panel = null else open(Panel.More, Control.More)
-                        return@onPreviewKeyEvent true
-                    }
+                }
+                KEY_NAMES[e.nativeKeyEvent.keyCode]?.let { name ->
+                    if (repeat == 0) runAction(settings.keyMap[name])
+                    return@onPreviewKeyEvent true
                 }
                 if (!osd && panel == null && ui.error == null) {
                     when (e.key) {
                         Key.DirectionLeft -> { osd = true; focusSeekBar = true; seekStep(-10_000, repeat); true }
                         Key.DirectionRight -> { osd = true; focusSeekBar = true; seekStep(10_000, repeat); true }
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp -> { osd = true; true }
+                        Key.NumPadEnter, Key.DirectionUp -> { osd = true; true }
                         Key.DirectionDown -> { osd = true; if (ui.upNext.isNotEmpty()) relatedOpen = true; true }
                         else -> false
                     }
@@ -253,8 +372,32 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
                     player = controller.player
                 }
             },
+            update = { view ->
+                view.resizeMode = when (settings.videoZoom) {
+                    "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    "stretch" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+                view.subtitleView?.let { sv ->
+                    sv.setStyle(captionStyle(settings.captionColor, settings.captionBackground))
+                    sv.setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * settings.captionScale)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (chatOpen && ui.liveChatKey != null) {
+            LiveChatOverlay(ui.liveChatKey!!, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp, top = 80.dp, bottom = 120.dp))
+        }
+
+        if (ui.endedPaused && !osd) {
+            Text(
+                "Stopped after this video · OK for controls",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        }
 
         if (ui.loading && ui.error == null) {
             LoadingBadge(ui, Modifier.align(Alignment.Center))
@@ -311,6 +454,8 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
                         Control.Skip -> controller.setSkipEnabled(!ui.skipEnabled)
                         Control.Sleep -> open(Panel.Sleep, c)
                         Control.Queue -> open(Panel.Queue, c)
+                        Control.Comments -> if (ui.isLive && ui.liveChatKey != null) chatOpen = !chatOpen else open(Panel.Comments, c)
+                        Control.Save -> open(Panel.Playlist, c)
                         Control.More -> open(Panel.More, c)
                     }
                 },
@@ -320,7 +465,7 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
         }
 
         panel?.let { p ->
-            SidePanel(p, ui, controller, onPanel = { panel = it }, modifier = Modifier.align(Alignment.CenterEnd))
+            SidePanel(p, ui, controller, onPanel = { panel = it }, onChat = { chatOpen = !chatOpen; panel = null }, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
@@ -371,7 +516,8 @@ private fun Osd(
                 video.title.ifBlank { "Loading…" }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOfNotNull(video.channel.ifBlank { null }, ui.viewCount, ui.publishedDate).joinToString(" · ")
+            val votes = if (ui.likeCount != null || ui.dislikeCount != null) "👍 ${ui.likeCount ?: "–"}  👎 ${ui.dislikeCount ?: "–"}" else null
+            val meta = listOfNotNull(video.channel.ifBlank { null }, ui.viewCount, ui.publishedDate, votes).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, fontSize = 13.sp, color = Parc.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!panelOpen) Column(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 32.dp), horizontalAlignment = Alignment.End) {
@@ -465,6 +611,8 @@ private fun ControlRow(
         when (it) {
             Control.Chapters -> ui.chapters.isNotEmpty()
             Control.Channel, Control.Subscribe -> video.channelId != null
+            Control.Comments -> ui.commentsKey != null || ui.liveChatKey != null
+            Control.Save -> !video.id.contains("test:")
             else -> true
         }
     }
@@ -489,6 +637,8 @@ private fun ControlRow(
                     Control.Skip -> PlayerIcons.Skip to ui.skipEnabled
                     Control.Sleep -> PlayerIcons.Sleep to (ui.sleepAtMs != null || ui.sleepAfterVideo)
                     Control.Queue -> PlayerIcons.Queue to false
+                    Control.Comments -> (if (ui.isLive && ui.liveChatKey != null) PlayerIcons.Chat else PlayerIcons.Comment) to false
+                    Control.Save -> PlayerIcons.PlaylistAdd to false
                     Control.More -> PlayerIcons.More to false
                 }
                 RoundButton(
@@ -533,7 +683,9 @@ private fun describe(c: Control, ui: PlayerUi): String = when (c) {
     Control.Skip -> if (ui.skipEnabled) "Skip sponsors: On" else "Skip sponsors: Off"
     Control.Sleep -> "Sleep timer"
     Control.Queue -> "Queue & up next (${PlaybackQueue.items.value.size} queued)"
-    Control.More -> "More options (audio, loudness…)"
+    Control.Comments -> if (ui.isLive && ui.liveChatKey != null) "Live chat" else "Comments"
+    Control.Save -> "Save to playlist"
+    Control.More -> "More options (repeat, zoom, volume boost, audio…)"
 }
 
 @Composable
@@ -607,7 +759,11 @@ private fun RelatedRow(videos: List<Video>, first: FocusRequester, up: FocusRequ
 private fun fmtSpeed(s: Float) = if (s % 1f == 0f) s.toInt().toString() else s.toString()
 
 @Composable
-private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, onPanel: (Panel?) -> Unit, modifier: Modifier) {
+private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, onPanel: (Panel?) -> Unit, onChat: () -> Unit, modifier: Modifier) {
+    if (panel == Panel.Comments || panel == Panel.MoreComments) {
+        CommentsPanel(ui.commentsKey, sub = panel.parent != null, modifier = modifier)
+        return
+    }
     val first = remember(panel) { FocusRequester() }
     LaunchedEffect(panel) { delay(50); runCatching { first.requestFocus() } }
     val queue by PlaybackQueue.items.collectAsState()
@@ -650,6 +806,22 @@ private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, 
                     }
                     item { Option("Sleep timer", null) { onPanel(Panel.MoreSleep) } }
                     item { Option("Queue & up next", "${queue.size} queued") { onPanel(Panel.MoreQueue) } }
+                    item {
+                        Option("Repeat & shuffle", REPEAT_MODES.firstOrNull { it.first == settings.repeatMode }?.second.orEmpty() +
+                            if (settings.shuffle) " · shuffle" else "") { onPanel(Panel.Repeat) }
+                    }
+                    item { Option("Video zoom", ZOOM_LABELS[settings.videoZoom]) { onPanel(Panel.Zoom) } }
+                    item { Option("Volume boost", if (settings.volumeBoost <= 100) "Off" else "${settings.volumeBoost}%") { onPanel(Panel.Boost) } }
+                    item { Option("Caption style", null) { onPanel(Panel.CaptionStyle) } }
+                    if (ui.video?.id?.contains("test:") != true) item { Option("Save to playlist", null) { onPanel(Panel.MorePlaylist) } }
+                    if (ui.commentsKey != null) item { Option("Comments", null) { onPanel(Panel.MoreComments) } }
+                    if (ui.liveChatKey != null) item { Option("Live chat", "show / hide") { onChat() } }
+                    if (ui.bell.isNotEmpty()) item { Option("Channel notifications", ui.bell.firstOrNull { it.selected }?.title) { onPanel(Panel.Bell) } }
+                    item {
+                        Option("Auto frame rate", if (settings.autoFrameRate) "On" else "Off") {
+                            Settings.update { it.copy(autoFrameRate = !it.autoFrameRate) }
+                        }
+                    }
                     item {
                         Text(
                             listOfNotNull(ui.streamType, ui.formatLabel).joinToString(" · "),
@@ -716,6 +888,63 @@ private fun SidePanel(panel: Panel, ui: PlayerUi, controller: PlayerController, 
                         item { Option("$min minutes", null, radio = true) { controller.setSleep(min); done() } }
                     }
                 }
+                Panel.Repeat -> {
+                    val mods = choices(REPEAT_MODES) { it.first == settings.repeatMode }
+                    REPEAT_MODES.forEachIndexed { i, (mode, label) ->
+                        item { Option(label, null, mods[i], selected = mode == settings.repeatMode, radio = true) { controller.setRepeat(mode) } }
+                    }
+                    item { Option("Shuffle queue and up next", if (settings.shuffle) "On" else "Off") { controller.setShuffle(!settings.shuffle) } }
+                }
+                Panel.Zoom -> {
+                    val modes = ZOOM_LABELS.entries.toList()
+                    val mods = choices(modes) { it.key == settings.videoZoom }
+                    modes.forEachIndexed { i, (mode, label) ->
+                        item { Option(label, null, mods[i], selected = mode == settings.videoZoom, radio = true) { Settings.update { it.copy(videoZoom = mode) }; done() } }
+                    }
+                }
+                Panel.Boost -> {
+                    val mods = choices(BOOSTS) { it == settings.volumeBoost }
+                    BOOSTS.forEachIndexed { i, pct ->
+                        item {
+                            Option(if (pct == 100) "Off" else "$pct%", null, mods[i], selected = pct == settings.volumeBoost, radio = true) {
+                                controller.setVolumeBoost(pct); done()
+                            }
+                        }
+                    }
+                    item { Text("Louder than 100% for quiet videos. High levels can distort.", fontSize = 11.sp, color = Parc.TextMuted, modifier = Modifier.padding(start = 12.dp, top = 6.dp)) }
+                }
+                Panel.CaptionStyle -> {
+                    val m = mod(last = true)
+                    item {
+                        Option("Size", CAPTION_SIZES.firstOrNull { it.first == settings.captionScale }?.second ?: "Normal", m) {
+                            val i = CAPTION_SIZES.indexOfFirst { it.first == settings.captionScale }
+                            Settings.update { it.copy(captionScale = CAPTION_SIZES[(i + 1).mod(CAPTION_SIZES.size)].first) }
+                        }
+                    }
+                    item {
+                        Option("Text colour", CAPTION_COLORS.firstOrNull { it.first == settings.captionColor }?.second) {
+                            val i = CAPTION_COLORS.indexOfFirst { it.first == settings.captionColor }
+                            Settings.update { it.copy(captionColor = CAPTION_COLORS[(i + 1).mod(CAPTION_COLORS.size)].first) }
+                        }
+                    }
+                    item {
+                        Option("Background", CAPTION_BACKGROUNDS.firstOrNull { it.first == settings.captionBackground }?.second) {
+                            val i = CAPTION_BACKGROUNDS.indexOfFirst { it.first == settings.captionBackground }
+                            Settings.update { it.copy(captionBackground = CAPTION_BACKGROUNDS[(i + 1).mod(CAPTION_BACKGROUNDS.size)].first) }
+                        }
+                    }
+                    item { Text("Press OK to change. Auto-translate is in Captions.", fontSize = 11.sp, color = Parc.TextMuted, modifier = Modifier.padding(start = 12.dp, top = 6.dp)) }
+                }
+                Panel.Bell -> {
+                    val mods = choices(ui.bell) { it.selected }
+                    ui.bell.forEachIndexed { i, b ->
+                        item { Option(b.title, null, mods[i], selected = b.selected, radio = true) { controller.setBell(b); done() } }
+                    }
+                }
+                Panel.Playlist, Panel.MorePlaylist -> {
+                    item { PlaylistChooser(controller, mod(last = true)) }
+                }
+                Panel.Comments, Panel.MoreComments -> Unit
                 Panel.Queue, Panel.MoreQueue -> {
                     if (queue.isEmpty()) item { Text("Long-press OK on any video to queue it.", fontSize = 12.sp, color = Parc.TextMuted) }
                     queue.forEach { v ->
@@ -786,4 +1015,167 @@ private fun QueueRow(v: Video, sub: String, modifier: Modifier, onClick: () -> U
         headlineContent = { Text(v.title, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(sub, fontSize = 11.sp, maxLines = 1) },
     )
+}
+
+/** Comments, newest page first; OK on a comment with replies opens them, Back returns. */
+@Composable
+private fun CommentsPanel(key: String?, sub: Boolean, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    // A stack of comment threads: the video's comments, then any replies opened.
+    val stack = remember { mutableStateListOf<String>() }
+    LaunchedEffect(key) { stack.clear(); key?.let { stack.add(it) } }
+    val current = stack.lastOrNull()
+    val comments = remember { mutableStateListOf<com.parctube.app.data.YouTubeRepository.Comment>() }
+    var next by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(current) {
+        comments.clear(); next = null; error = null
+        val k = current ?: return@LaunchedEffect
+        loading = true
+        val page = runCatching { com.parctube.app.data.YouTubeRepository.comments(k) }.getOrNull()
+        loading = false
+        if (page == null) error = "Couldn't load comments." else { comments.addAll(page.comments); next = page.nextKey }
+        delay(50); runCatching { first.requestFocus() }
+    }
+
+    Column(
+        modifier.fillMaxHeight().width(460.dp).background(Color(0xF20A0B0E)).padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text((if (sub || stack.size > 1) "‹  " else "") + if (stack.size > 1) "Replies" else "Comments", style = MaterialTheme.typography.titleMedium)
+        if (loading) Text("Loading…", fontSize = 13.sp, color = Parc.TextMuted)
+        error?.let { Text(it, fontSize = 13.sp, color = Parc.TextMuted, modifier = Modifier.focusRequester(first).focusable()) }
+        if (!loading && error == null && comments.isEmpty()) {
+            Text("No comments.", fontSize = 13.sp, color = Parc.TextMuted, modifier = Modifier.focusRequester(first).focusable())
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (stack.size > 1) item { Option("‹  Back to comments", null) { stack.removeAt(stack.lastIndex) } }
+            itemsIndexed(comments, key = { i, c -> "$i:${c.author}" }) { i, c ->
+                Surface(
+                    onClick = { c.repliesKey?.let { stack.add(it) } },
+                    modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent, focusedContainerColor = Color(0x26FFFFFF),
+                        contentColor = Color.White, focusedContentColor = Color.White,
+                    ),
+                ) {
+                    Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AsyncImage(
+                            model = c.avatarUrl, contentDescription = null,
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(Parc.Surface),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(listOfNotNull(c.author, c.published).joinToString(" · "), fontSize = 11.sp, color = Parc.TextSoft, maxLines = 1)
+                            Text(c.text, fontSize = 13.sp, lineHeight = 17.sp)
+                            val extra = listOfNotNull(c.likes?.takeIf { it.isNotBlank() && it != "0" }?.let { "👍 $it" },
+                                c.replies?.takeIf { it.isNotBlank() && it != "0" }?.let { "$it replies · OK to open" })
+                            if (extra.isNotEmpty()) Text(extra.joinToString("   "), fontSize = 11.sp, color = PlayerAccent)
+                        }
+                    }
+                }
+            }
+            if (next != null) {
+                item {
+                    Option(if (loading) "Loading…" else "Load more comments", null) {
+                        val k = next ?: return@Option
+                        loading = true
+                        scope.launch {
+                            val page = runCatching { com.parctube.app.data.YouTubeRepository.comments(k) }.getOrNull()
+                            loading = false
+                            if (page != null) { comments.addAll(page.comments); next = page.nextKey } else next = null
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The user's playlists with a mark on the ones holding this video; OK toggles. Plus "New playlist". */
+@Composable
+private fun PlaylistChooser(controller: PlayerController, firstModifier: Modifier) {
+    var lists by remember { mutableStateOf<List<com.parctube.app.data.YouTubeRepository.PlaylistChoice>?>(null) }
+    LaunchedEffect(Unit) { lists = controller.playlists() }
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    val nameFocus = remember { FocusRequester() }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val current = lists
+        when {
+            current == null -> Text("Loading your playlists…", fontSize = 13.sp, color = Parc.TextMuted, modifier = firstModifier.focusable())
+            current.isEmpty() -> Text("No playlists (sign in to save videos).", fontSize = 13.sp, color = Parc.TextMuted, modifier = firstModifier.focusable())
+            else -> current.forEachIndexed { i, p ->
+                Option(p.title, if (p.contains) "✓ saved" else "${p.size} videos", if (i == 0) firstModifier else Modifier, selected = p.contains) {
+                    controller.setInPlaylist(p, !p.contains)
+                    lists = current.map { if (it.id == p.id) it.copy(contains = !p.contains) else it }
+                }
+            }
+        }
+        if (current != null) {
+            if (!naming) {
+                Option("New playlist…", null) { naming = true }
+            } else {
+                LaunchedEffect(Unit) { delay(50); runCatching { nameFocus.requestFocus() } }
+                androidx.compose.foundation.text.BasicTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                        if (name.isNotBlank()) { controller.createPlaylist(name.trim()); naming = false; lists = null }
+                    }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(nameFocus)
+                        .background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).padding(12.dp),
+                    decorationBox = { inner ->
+                        Box { if (name.isEmpty()) Text("Playlist name, then Done", color = Parc.TextMuted, fontSize = 15.sp); inner() }
+                    },
+                )
+            }
+        }
+    }
+    // Reload after creating one.
+    LaunchedEffect(lists) { if (lists == null) { delay(1_500); lists = controller.playlists() } }
+}
+
+/** Read-only live chat beside the video; it doesn't take focus, so the remote keeps controlling playback. */
+@Composable
+private fun LiveChatOverlay(key: String, modifier: Modifier) {
+    val messages = remember { mutableStateListOf<com.parctube.app.data.YouTubeRepository.ChatMessage>() }
+    var status by remember { mutableStateOf("Connecting to live chat…") }
+    LaunchedEffect(key) {
+        messages.clear()
+        runCatching {
+            com.parctube.app.data.YouTubeRepository.liveChat(key).collect { m ->
+                status = ""
+                messages.add(m)
+                while (messages.size > 40) messages.removeAt(0)
+            }
+        }.onFailure { status = "Live chat isn't available." }
+    }
+    val state = rememberLazyListState()
+    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) state.scrollToItem(messages.lastIndex) }
+    Column(
+        modifier.width(320.dp).fillMaxHeight().background(Color(0xB3000000), RoundedCornerShape(12.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Live chat", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        if (status.isNotEmpty()) Text(status, fontSize = 12.sp, color = Parc.TextMuted)
+        LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(6.dp), userScrollEnabled = false) {
+            itemsIndexed(messages, key = { i, m -> "$i:${m.id}" }) { _, m ->
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = PlayerAccent, fontWeight = FontWeight.SemiBold))
+                        append(m.author); pop(); append("  "); append(m.text)
+                    },
+                    fontSize = 12.sp, color = Color.White, lineHeight = 15.sp,
+                )
+            }
+        }
+    }
 }

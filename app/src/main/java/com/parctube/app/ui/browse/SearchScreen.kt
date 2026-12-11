@@ -64,6 +64,27 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
     val firstResult = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val hideShorts = Settings.current.hideShorts
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var voiceError by remember { mutableStateOf<String?>(null) }
+    // Voice search: Android's speech recognizer (the remote's microphone where the TV offers it).
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) { text = spoken; query = spoken }
+    }
+    fun startVoice() {
+        val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Search YouTube")
+        voiceError = null
+        runCatching { voice.launch(intent) }.onFailure {
+            voiceError = "This TV has no speech recognizer for apps. On Fire TV, hold the mic button and say \"Open ParcTube\", then type here."
+        }
+    }
+    val voiceAvailable = remember {
+        context.packageManager.queryIntentActivities(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
+    }
 
     LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { field.requestFocus() } }
     LaunchedEffect(text) {
@@ -92,6 +113,7 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
     ) {
         item {
             Column(Modifier.padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -101,7 +123,7 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { query = text.trim() }),
                     modifier = Modifier
-                        .width(720.dp)
+                        .width(560.dp)
                         .focusRequester(field)
                         // A single-line field otherwise swallows Up/Down, trapping the remote.
                         .onPreviewKeyEvent { e ->
@@ -121,6 +143,9 @@ fun SearchScreen(onOpen: (Video) -> Unit) {
                         inner()
                     },
                 )
+                androidx.tv.material3.Button(onClick = ::startVoice) { Text(if (voiceAvailable) "🎤 Voice" else "🎤 Voice (not on this TV)") }
+                }
+                voiceError?.let { Text(it, color = Parc.TextMuted) }
                 if (suggestions.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(suggestions) { s ->

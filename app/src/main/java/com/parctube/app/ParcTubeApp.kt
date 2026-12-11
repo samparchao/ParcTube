@@ -27,6 +27,8 @@ class ParcTubeApp : Application(), ImageLoaderFactory {
         // Fetch YouTube's player script and deciphering data now, in the background, so the
         // first video doesn't wait for it (SmartTube does the same on its splash screen).
         com.parctube.app.data.YouTubeRepository.warmUp()
+        // Listen for phones linked with "Link with TV code".
+        com.parctube.app.remote.RemoteControl.start()
     }
 
     /**

@@ -55,7 +55,8 @@ import com.parctube.app.ui.theme.Parc
 private val CardShape = RoundedCornerShape(12.dp)
 
 /**
- * Card for a video, channel or playlist. OK opens it; long-press OK adds a video to the queue.
+ * Card for a video, channel or playlist. OK opens it; long-press OK opens its menu (queue, not
+ * interested, mark as watched, channel groups).
  */
 @Composable
 fun VideoCard(
@@ -68,12 +69,13 @@ fun VideoCard(
     var focused by remember { mutableStateOf(false) }
     val queue by PlaybackQueue.items.collectAsState()
     val queued = video.kind == ItemKind.Video && queue.any { it.id == video.id }
+    val hidden by CardMenu.hidden.collectAsState()
     val isChannel = video.kind == ItemKind.Channel
     val shape = if (isChannel) CircleShape else CardShape
     Column(if (width == Dp.Unspecified) modifier else modifier.width(width)) {
         Surface(
             onClick = onClick,
-            onLongClick = { if (video.kind == ItemKind.Video) PlaybackQueue.add(video) },
+            onLongClick = { CardMenu.open(video) },
             modifier = Modifier
                 .then(if (isChannel) Modifier.padding(horizontal = 32.dp) else Modifier)
                 .fillMaxWidth()
@@ -93,6 +95,11 @@ fun VideoCard(
             ),
         ) {
             Thumbnail(video, queued)
+            if (video.id in hidden) {
+                Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
+                    Text("Not interested", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
         Text(
             text = video.title,

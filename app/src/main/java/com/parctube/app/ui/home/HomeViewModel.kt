@@ -20,10 +20,12 @@ data class HomeUiState(
     val loading: Boolean = true,
     val signedIn: Boolean = true,
     val pinned: List<Shelf> = emptyList(),
+    /** One row per channel group the user made. */
+    val groups: List<Shelf> = emptyList(),
     val recommended: List<Shelf> = emptyList(),
     val errors: List<String> = emptyList(),
 ) {
-    val shelves get() = pinned + recommended
+    val shelves get() = pinned + groups + recommended
 }
 
 /** Drops Shorts (and shelves that are only Shorts) when the setting is on, and empty shelves. */
@@ -44,11 +46,29 @@ class HomeViewModel : ViewModel() {
         refresh()
         // Reload after signing in or switching account (the first load happens before sign-in).
         viewModelScope.launch { repo.accountVersion.drop(1).collect { refresh() } }
+        // Rebuild the group rows when groups change.
+        viewModelScope.launch {
+            Settings.values.collect { v -> if (v.channelGroups.map { it.name to it.channels.size } != lastGroups) loadGroups() }
+        }
+    }
+
+    private var lastGroups: List<Pair<String, Int>>? = null
+
+    private fun loadGroups() {
+        val groups = Settings.current.channelGroups
+        lastGroups = groups.map { it.name to it.channels.size }
+        viewModelScope.launch {
+            val rows = groups.mapNotNull { g ->
+                runCatching { repo.channelsFeed(g.name, g.channels.map { it.id }) }.getOrNull()?.cleaned()
+            }
+            _state.update { it.copy(groups = rows) }
+        }
     }
 
     fun refresh() {
         job?.cancel()
         _state.value = HomeUiState()
+        loadGroups()
         job = viewModelScope.launch {
             val signedIn = runCatching { repo.isSignedIn() }.getOrDefault(false)
             _state.update { it.copy(signedIn = signedIn) }

@@ -181,3 +181,24 @@ fun LibraryScreen(onOpen: (Video) -> Unit) {
         }
     }
 }
+
+/** YouTube's notifications: new uploads from channels whose bell is on. */
+@Composable
+fun NotificationsScreen(onOpen: (Video) -> Unit) {
+    val (shelf, error, loadMore) = rememberPagedShelf("notifications") { YouTubeRepository.notifications() }
+    val first = remember { FocusRequester() }
+    Column(Modifier.fillMaxSize().background(Parc.Background)) {
+        ScreenTitle("Notifications", "New uploads from channels whose bell is on")
+        when {
+            error != null -> EmptyState(
+                if (error.startsWith("Nothing")) "No notifications. Turn on a channel's bell from the player's options (More ▸ Channel notifications)." else error,
+                "Retry", { YouTubeRepository.notifyAccountChanged() }, first,
+            ).also { RequestInitialFocus(first, true) }
+            shelf == null -> EmptyState("Loading…")
+            else -> {
+                VideoGrid(shelf.videos, onOpen, focusRequester = first, onNearEnd = loadMore)
+                RequestInitialFocus(first, true)
+            }
+        }
+    }
+}

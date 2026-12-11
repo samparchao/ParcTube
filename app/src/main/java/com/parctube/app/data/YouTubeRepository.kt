@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.rx2.asFlow
 import kotlinx.coroutines.rx2.awaitFirstOrNull
 import kotlinx.coroutines.withContext
@@ -227,6 +228,118 @@ object YouTubeRepository {
             .filter { it.kind == ItemKind.Video }
 
     fun nextVideo(metadata: MediaItemMetadata?): Video? = metadata?.nextVideo?.toVideo()
+
+    // ---- Comments, live chat, dislikes ------------------------------------------------------
+
+    data class Comment(
+        val author: String, val avatarUrl: String?, val text: String, val published: String?,
+        val likes: String?, val replies: String?, val repliesKey: String?,
+    )
+    data class CommentPage(val comments: List<Comment>, val nextKey: String?)
+
+    suspend fun comments(key: String): CommentPage? = io {
+        val group = service.commentsService.getCommentsObserve(key).awaitFirstOrNull() ?: return@io null
+        CommentPage(
+            group.comments.orEmpty().filter { !it.isEmpty }.map { c ->
+                Comment(c.authorName.orEmpty(), c.authorPhoto, c.message.orEmpty(), c.publishedDate, c.likeCount, c.replyCount, c.nestedCommentsKey)
+            },
+            group.nextCommentsKey,
+        )
+    }
+
+    data class ChatMessage(val id: String?, val author: String, val avatarUrl: String?, val text: String)
+
+    /** Live chat messages as they arrive (read-only). */
+    fun liveChat(key: String): Flow<ChatMessage> = service.liveChatService.openLiveChatObserve(key).asFlow()
+        .map { ChatMessage(it.id, it.authorName.orEmpty(), it.authorPhoto, it.message.orEmpty()) }
+        .flowOn(Dispatchers.IO)
+
+    /** Like and dislike counts from Return YouTube Dislike. */
+    suspend fun dislikes(videoId: String): Pair<String?, String?>? = io {
+        withTimeoutOrNull(8_000) { items.getDislikeDataObserve(videoId).awaitFirstOrNull() }?.let { it.likeCount to it.dislikeCount }
+    }
+
+    // ---- Playlists ---------------------------------------------------------------------------
+
+    data class PlaylistChoice(val id: String, val title: String, val contains: Boolean, val size: Int)
+
+    suspend fun playlistsFor(videoId: String): List<PlaylistChoice> = io {
+        items.getPlaylistsInfoObserve(videoId).awaitFirstOrNull().orEmpty()
+            .map { PlaylistChoice(it.playlistId, it.title.orEmpty(), it.isSelected, it.size) }
+    }
+
+    suspend fun setInPlaylist(playlistId: String, videoId: String, add: Boolean) {
+        io {
+            if (add) items.addToPlaylistObserve(playlistId, videoId).awaitFirstOrNull()
+            else items.removeFromPlaylistObserve(playlistId, videoId).awaitFirstOrNull()
+        }
+    }
+
+    suspend fun createPlaylist(name: String, videoId: String) {
+        io { items.createPlaylistObserve(name, videoId).awaitFirstOrNull() }
+    }
+
+    // ---- Channel notifications (bell) and the notifications feed ----------------------------
+
+    data class BellOption(val title: String, val selected: Boolean, val state: com.liskovsoft.mediaserviceinterfaces.data.NotificationState)
+
+    fun bellOptions(metadata: MediaItemMetadata?): List<BellOption> =
+        metadata?.notificationStates.orEmpty().map { BellOption(it.title.orEmpty(), it.isSelected, it) }
+
+    suspend fun setBell(option: BellOption) {
+        io { service.notificationsService.setNotificationStateObserve(option.state).awaitFirstOrNull() }
+    }
+
+    suspend fun notifications(): Shelf? = io {
+        service.notificationsService.notificationItemsObserve.awaitFirstOrNull()?.toShelf("Notifications")
+    }
+
+    // ---- Recommendation feedback --------------------------------------------------------------
+
+    /** "Not interested": YouTube stops recommending it. False when the card has no feedback token. */
+    suspend fun notInterested(video: Video): Boolean = io {
+        val token = video.source?.feedbackToken ?: video.source?.feedbackToken2 ?: return@io false
+        items.markAsNotInterestedObserve(token).awaitFirstOrNull()
+        true
+    }
+
+    /** Marks a video watched by saving its position at the end. */
+    suspend fun markWatched(video: Video) {
+        val end = video.durationMs.takeIf { it > 0 } ?: return
+        saveProgress(video.id, end)
+    }
+
+    // ---- Accounts -----------------------------------------------------------------------------
+
+    data class AccountInfo(val name: String, val email: String?, val avatarUrl: String?, val selected: Boolean, val source: com.liskovsoft.mediaserviceinterfaces.oauth.Account)
+
+    suspend fun accounts(): List<AccountInfo> = io {
+        signIn.accounts.orEmpty().filter { !it.isEmpty }.map { AccountInfo(it.name.orEmpty(), it.email, it.avatarImageUrl, it.isSelected, it) }
+    }
+
+    suspend fun selectAccount(account: AccountInfo) {
+        io { signIn.selectAccount(account.source) }
+        notifyAccountChanged()
+    }
+
+    suspend fun removeAccount(account: AccountInfo) {
+        io { signIn.removeAccount(account.source) }
+        notifyAccountChanged()
+    }
+
+    /** Signed out but keeping the saved accounts: browse as a guest. */
+    suspend fun useNoAccount() {
+        io { signIn.selectAccount(null) }
+        notifyAccountChanged()
+    }
+
+    // ---- Channel groups -----------------------------------------------------------------------
+
+    /** Newest videos from a group of channels, via their RSS feeds. */
+    suspend fun channelsFeed(title: String, channelIds: List<String>): Shelf? = io {
+        if (channelIds.isEmpty()) return@io null
+        content.getRssFeedObserve(*channelIds.toTypedArray()).awaitFirstOrNull()?.toShelf(title)
+    }
 
     // ---- Mapping ----------------------------------------------------------------------------
 

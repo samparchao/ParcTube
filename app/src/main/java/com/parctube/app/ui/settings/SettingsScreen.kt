@@ -34,14 +34,20 @@ import com.parctube.app.update.Updater
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
+fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit, onKeyMap: () -> Unit = {}, onLinkTv: () -> Unit = {}) {
     val v by Settings.values.collectAsState()
     val update by Updater.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<SignInState>(SignInState.Unknown) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { account = runCatching { YouTubeRepository.signInState() }.getOrDefault(SignInState.SignedOut) }
+    val accountVersion by YouTubeRepository.accountVersion.collectAsState()
+    var accounts by remember { mutableStateOf(emptyList<YouTubeRepository.AccountInfo>()) }
+    LaunchedEffect(accountVersion) {
+        account = runCatching { YouTubeRepository.signInState() }.getOrDefault(SignInState.SignedOut)
+        accounts = runCatching { YouTubeRepository.accounts() }.getOrDefault(emptyList())
+    }
+    val remoteName by com.parctube.app.remote.RemoteControl.connected.collectAsState()
 
     LazyColumn(
         Modifier.fillMaxSize().background(Parc.Background),
@@ -83,8 +89,48 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
                 SignInState.Unknown -> "…"
                 else -> "Not signed in"
             }
-            Row("YouTube account", status, onClick = onAccount)
+            Row("YouTube account", status + if (accounts.size > 1) " · ${accounts.size} accounts saved" else "", onClick = onAccount)
         }
+        // Switch between saved accounts, like SmartTube.
+        accounts.forEach { a ->
+            item {
+                Row(
+                    (if (a.selected) "✓ " else "") + a.name.ifBlank { a.email ?: "Account" },
+                    if (a.selected) "In use · OK to sign out of it (it stays saved)" else "OK to switch to this account" + (a.email?.let { " · $it" } ?: ""),
+                    onClick = { scope.launch { if (a.selected) YouTubeRepository.useNoAccount() else YouTubeRepository.selectAccount(a) } },
+                )
+            }
+        }
+        if (accounts.isNotEmpty()) {
+            item { Row("Add another account", "Sign in with a code on your phone", onClick = onAccount) }
+            item {
+                var confirm by remember { mutableStateOf(false) }
+                val current = accounts.firstOrNull { it.selected }
+                if (current != null) {
+                    Row(
+                        if (confirm) "Press OK again to remove ${current.name}" else "Remove the account in use",
+                        "Deletes it from this TV",
+                        onClick = { if (confirm) scope.launch { YouTubeRepository.removeAccount(current) } else confirm = true },
+                    )
+                }
+            }
+        }
+
+        item { Header("Phone and remote") }
+        item {
+            Row(
+                "Link with TV code",
+                remoteName?.let { "Connected: $it" } ?: "Send videos from the YouTube app on your phone",
+                onClick = onLinkTv,
+            )
+        }
+        item {
+            Toggle("Allow phones to control ParcTube", v.remoteControl) { on ->
+                Settings.update { it.copy(remoteControl = on) }
+                if (on) com.parctube.app.remote.RemoteControl.start() else com.parctube.app.remote.RemoteControl.stop()
+            }
+        }
+        item { Row("Remote buttons", "Choose what Menu, hold OK and colour keys do in the player", onClick = onKeyMap) }
 
         item { Header("Playback") }
         item {
@@ -118,6 +164,16 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
             }
         }
         item { Toggle("Autoplay next video", v.autoplay) { on -> Settings.update { it.copy(autoplay = on) } } }
+        item {
+            Toggle("Auto frame rate", v.autoFrameRate, "Switches the TV to 24/25/50/60 Hz to match the video, so motion doesn't judder") { on ->
+                Settings.update { it.copy(autoFrameRate = on) }
+            }
+        }
+        item {
+            Toggle("Show dislikes", v.showDislikes, "Like and dislike counts from Return YouTube Dislike in the player") { on ->
+                Settings.update { it.copy(showDislikes = on) }
+            }
+        }
         item { Toggle("Normalize loudness", v.normalizeLoudness) { on -> Settings.update { it.copy(normalizeLoudness = on) } } }
         item {
             Toggle("Remember speed per channel", v.rememberChannelSpeed, "${v.channelSpeeds.size} channels saved") { on ->
@@ -134,6 +190,21 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
 
         item { Header("Feed") }
         item { Toggle("Hide Shorts", v.hideShorts) { on -> Settings.update { it.copy(hideShorts = on) } } }
+        if (v.channelGroups.isEmpty()) {
+            item { Row("Channel groups", "Hold OK on a video or channel, then \"Add channel to a group\". Groups show as Home rows.") {} }
+        }
+        v.channelGroups.forEach { g ->
+            item {
+                var confirm by remember { mutableStateOf(false) }
+                Row(
+                    "Group: ${g.name}",
+                    if (confirm) "Press OK again to delete this group" else g.channels.joinToString { it.name }.ifBlank { "No channels" },
+                    onClick = {
+                        if (confirm) Settings.update { s -> s.copy(channelGroups = s.channelGroups.filter { it.name != g.name }) } else confirm = true
+                    },
+                )
+            }
+        }
 
         item { Header("SponsorBlock: skip automatically") }
         Settings.CATEGORIES.forEach { (id, label) ->

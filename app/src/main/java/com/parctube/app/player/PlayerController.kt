@@ -77,6 +77,17 @@ data class PlayerUi(
     val likeStatus: Int = 0,
     val subscribed: Boolean? = null,
     val publishedDate: String? = null,
+    val commentsKey: String? = null,
+    val liveChatKey: String? = null,
+    val isLive: Boolean = false,
+    /** From Return YouTube Dislike, when enabled. */
+    val likeCount: String? = null,
+    val dislikeCount: String? = null,
+    /** The channel's notification (bell) choices, when signed in. */
+    val bell: List<YouTubeRepository.BellOption> = emptyList(),
+    val videoFps: Float = 0f,
+    /** True when stopped at the end because the repeat mode says "pause after each video". */
+    val endedPaused: Boolean = false,
 ) {
     val currentChapter: Chapter? get() = chapters.lastOrNull { it.startMs <= positionMs }
 }
@@ -163,6 +174,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 _ui.update { it.copy(loading = false, error = "Playback error: ${error.errorCodeName}\n${error.message ?: ""}") }
             }
 
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyVolumeBoost()
             override fun onTracksChanged(tracks: Tracks) = updateFormatLabel()
             override fun onVideoSizeChanged(videoSize: VideoSize) = updateFormatLabel()
 
@@ -193,14 +205,48 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             // Fixed format (SmartTube's default): the best track within the limits from the first
             // segment, instead of starting low and climbing.
             .setForceHighestSupportedBitrate(!s.adaptiveQuality)
-            .setPreferredTextLanguage(s.captionLanguage.ifBlank { null })
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.captionLanguage.isBlank())
+            .setPreferredTextLanguage(s.captionTranslate.ifBlank { s.captionLanguage }.ifBlank { null })
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.captionLanguage.isBlank() && s.captionTranslate.isBlank())
             .build()
+        player.repeatMode = if (s.repeatMode == "one") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        applyVolumeBoost()
     }
+
+    private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
+    private var enhancerSession = C.AUDIO_SESSION_ID_UNSET
+
+    /** Volume boost above 100% with Android's loudness enhancer on the player's audio session. */
+    fun applyVolumeBoost() {
+        val pct = Settings.current.volumeBoost
+        val session = player.audioSessionId
+        runCatching {
+            if (pct <= 100 || session == C.AUDIO_SESSION_ID_UNSET) { enhancer?.enabled = false; return }
+            if (enhancer == null || enhancerSession != session) {
+                enhancer?.release()
+                enhancer = android.media.audiofx.LoudnessEnhancer(session)
+                enhancerSession = session
+            }
+            enhancer?.setTargetGain((2000 * kotlin.math.log10(pct / 100.0)).toInt())
+            enhancer?.enabled = true
+        }.onFailure { android.util.Log.w("PTPLAY", "volume boost unavailable", it) }
+    }
+
+    fun setVolumeBoost(pct: Int) {
+        Settings.update { it.copy(volumeBoost = pct) }
+        applyVolumeBoost()
+        showToast(if (pct <= 100) "Volume boost off" else "Volume boost $pct%")
+    }
+
+    fun setRepeat(mode: String) {
+        Settings.update { it.copy(repeatMode = mode) }
+        player.repeatMode = if (mode == "one") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    fun setShuffle(on: Boolean) = Settings.update { it.copy(shuffle = on) }
 
     private fun updateFormatLabel() {
         val f = player.videoFormat ?: selectedVideoFormat()
-        _ui.update { it.copy(formatLabel = f?.let(VideoFormats::shortLabel)) }
+        _ui.update { it.copy(formatLabel = f?.let(VideoFormats::shortLabel), videoFps = f?.frameRate?.takeIf { r -> r > 0 } ?: 0f) }
     }
 
     private fun selectedVideoFormat(): Format? = player.currentTracks.groups
@@ -250,9 +296,11 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't build the stream: ${it.message}") }
                 return@launch
             }
+            currentSubtitles = info.subtitles.orEmpty()
+            baseSource = source
             val duration = info.mediaDurationMs.takeIf { it > 0 } ?: video.durationMs
             val resumeMs = startAtMs ?: if (video.percentWatched in 1..95 && duration > 0) duration * video.percentWatched / 100 else 0L
-            player.setMediaSource(source, resumeMs)
+            player.setMediaSource(withTranslation(source), resumeMs)
             player.setPlaybackSpeed(_ui.value.speed)
             if (Settings.current.normalizeLoudness && info.volumeLevel > 0f) player.volume = info.volumeLevel.coerceIn(0.05f, 1f)
             else player.volume = 1f
@@ -273,6 +321,46 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             if (type.startsWith("Low")) showToast("Only a low-quality stream was available for this video")
             launch { loadExtras(video.id) }
         }
+    }
+
+    private var currentSubtitles: List<com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle> = emptyList()
+    private var baseSource: MediaSource? = null
+
+    /** Languages offered for auto-translated captions. */
+    val translateLanguages = listOf(
+        "en" to "English", "es" to "Spanish", "fr" to "French", "de" to "German", "it" to "Italian", "pt" to "Portuguese",
+        "nl" to "Dutch", "pl" to "Polish", "ru" to "Russian", "uk" to "Ukrainian", "tr" to "Turkish", "ar" to "Arabic",
+        "hi" to "Hindi", "ja" to "Japanese", "ko" to "Korean", "zh-Hans" to "Chinese",
+    )
+
+    /** Adds YouTube's machine translation of the video's captions as an extra caption track. */
+    private fun withTranslation(source: MediaSource): MediaSource {
+        val lang = Settings.current.captionTranslate.ifBlank { return source }
+        val sub = currentSubtitles.firstOrNull { it.isTranslatable && it.languageCode?.startsWith(lang.substringBefore('-')) != true }
+            ?: return source
+        val url = Uri.parse(sub.baseUrl ?: return source).let { u ->
+            val b = u.buildUpon().clearQuery()
+            u.queryParameterNames.filter { it != "tlang" && it != "fmt" }.forEach { k -> u.getQueryParameters(k).forEach { b.appendQueryParameter(k, it) } }
+            b.appendQueryParameter("tlang", lang).appendQueryParameter("fmt", "vtt").build()
+        }
+        val label = "${translateLanguages.firstOrNull { it.first == lang }?.second ?: lang} (auto-translated)"
+        val config = MediaItem.SubtitleConfiguration.Builder(url)
+            .setMimeType(MimeTypes.TEXT_VTT).setLanguage(lang).setLabel(label).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        val subSource = androidx.media3.exoplayer.source.SingleSampleMediaSource.Factory(dataSource).createMediaSource(config, C.TIME_UNSET)
+        return androidx.media3.exoplayer.source.MergingMediaSource(source, subSource)
+    }
+
+    /** Turns auto-translation on (a language code) or off (""), keeping the playback position. */
+    fun setTranslation(lang: String) {
+        Settings.update { it.copy(captionTranslate = lang) }
+        val base = baseSource ?: return
+        val pos = player.currentPosition
+        val playing = player.playWhenReady
+        applySettings()
+        player.setMediaSource(withTranslation(base), pos)
+        player.prepare()
+        player.playWhenReady = playing
+        showToast(if (lang.isBlank()) "Auto-translate off" else "Captions auto-translated")
     }
 
     /**
@@ -330,9 +418,16 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 likeStatus = meta?.likeStatus ?: 0,
                 subscribed = meta?.let { m -> m.isSubscribed },
                 publishedDate = meta?.publishedDate,
+                commentsKey = meta?.commentsKey,
+                liveChatKey = meta?.liveChatKey,
+                isLive = meta?.isLive == true || s.video?.isLive == true,
+                bell = repo.bellOptions(meta),
                 upNext = upNext.filter { it.id != videoId }.take(20),
                 video = s.video?.copy(channelId = s.video.channelId ?: meta?.channelId),
             )
+        }
+        if (Settings.current.showDislikes) {
+            repo.dislikes(videoId)?.let { (likes, dislikes) -> _ui.update { it.copy(likeCount = likes, dislikeCount = dislikes) } }
         }
         if (_ui.value.storyboard == null) {
             runCatching { repo.storyboard(videoId) }.getOrNull()?.let { sb -> _ui.update { it.copy(storyboard = sb) } }
@@ -403,6 +498,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    fun toast(text: String) = showToast(text)
+
     private fun showToast(text: String) {
         _ui.update { it.copy(toast = text) }
         scope.launch {
@@ -426,8 +523,69 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             showToast("Sleep timer: stopped after this video")
             return
         }
-        val next = PlaybackQueue.pop() ?: if (Settings.current.autoplay) _ui.value.upNext.firstOrNull() else null
-        if (next != null) play(next) else _ui.update { it.copy(finished = true) }
+        val s = Settings.current
+        if (s.repeatMode == "pause") {
+            _ui.update { it.copy(endedPaused = true) }
+            showToast("Stopped after this video (repeat mode)")
+            return
+        }
+        val next = nextVideo(autoplay = s.autoplay || s.repeatMode == "all")
+            ?: if (s.repeatMode == "all") (history.firstOrNull() ?: _ui.value.video) else null
+        if (next != null) {
+            if (s.repeatMode == "all" && next == history.firstOrNull()) history.clear()
+            play(next)
+        } else {
+            _ui.update { it.copy(finished = true) }
+        }
+    }
+
+    /** The queue first, then Up next; shuffled when shuffle is on. */
+    private fun nextVideo(autoplay: Boolean = true): Video? {
+        val queue = PlaybackQueue.items.value
+        if (Settings.current.shuffle) {
+            if (queue.isNotEmpty()) return queue.random().also { PlaybackQueue.remove(it) }
+            return if (autoplay) _ui.value.upNext.randomOrNull() else null
+        }
+        return PlaybackQueue.pop() ?: if (autoplay) _ui.value.upNext.firstOrNull() else null
+    }
+
+    // ---- Playlists, bell, comments --------------------------------------------------------------
+
+    suspend fun playlists(): List<YouTubeRepository.PlaylistChoice> =
+        _ui.value.video?.id?.let { id -> runCatching { repo.playlistsFor(id) }.getOrDefault(emptyList()) }.orEmpty()
+
+    fun setInPlaylist(choice: YouTubeRepository.PlaylistChoice, add: Boolean) {
+        val id = _ui.value.video?.id ?: return
+        scope.launch {
+            runCatching { repo.setInPlaylist(choice.id, id, add) }
+                .onSuccess { showToast(if (add) "Saved to ${choice.title}" else "Removed from ${choice.title}") }
+                .onFailure { showToast("Couldn't change the playlist (sign in first)") }
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        val id = _ui.value.video?.id ?: return
+        scope.launch {
+            runCatching { repo.createPlaylist(name, id) }
+                .onSuccess { showToast("Created playlist \"$name\"") }
+                .onFailure { showToast("Couldn't create the playlist (sign in first)") }
+        }
+    }
+
+    fun setBell(option: YouTubeRepository.BellOption) {
+        scope.launch {
+            runCatching { repo.setBell(option) }
+                .onSuccess {
+                    _ui.update { s -> s.copy(bell = s.bell.map { it.copy(selected = it.title == option.title) }) }
+                    showToast("Notifications: ${option.title}")
+                }
+                .onFailure { showToast("Couldn't change notifications") }
+        }
+    }
+
+    fun markWatchedAndNext() {
+        _ui.value.video?.let { v -> scope.launch { runCatching { repo.saveProgress(v.id, player.duration.coerceAtLeast(1)) } } }
+        playNext()
     }
 
     // ---- Controls ---------------------------------------------------------------------------
@@ -442,7 +600,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
     fun seekBy(deltaMs: Long) = seekTo(player.currentPosition + deltaMs)
 
     fun playNext() {
-        val next = PlaybackQueue.pop() ?: _ui.value.upNext.firstOrNull() ?: return
+        val next = nextVideo() ?: return
         play(next)
     }
 
@@ -547,6 +705,13 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         }
+        val translate = Settings.current.captionTranslate
+        val translations = if (currentSubtitles.any { it.isTranslatable }) {
+            listOf(TrackOption("Auto-translate: off", translate.isBlank()) { if (translate.isNotBlank()) setTranslation("") }) +
+                translateLanguages.map { (code, name) ->
+                    TrackOption("Auto-translate to $name", translate == code) { setTranslation(code) }
+                }
+        } else emptyList()
         return listOf(off) + groups.flatMap { g ->
             (0 until g.length).map { i ->
                 val f = g.getTrackFormat(i)
@@ -558,11 +723,12 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                         .build()
                 }
             }
-        }
+        } + translations
     }
 
     fun release() {
         saveProgress()
+        runCatching { enhancer?.release() }
         player.release()
         sabrSession?.release()
     }
