@@ -1,0 +1,7 @@
+== open video directly
+== OK shows controls
+== Right along the control row
+== Menu opens quick settings
+== Back closes the panel only
+== Back again hides controls
+== Back again exits

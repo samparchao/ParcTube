@@ -1,0 +1,105 @@
+12-11 12:40:00.676  3758  3758 I ExoPlayerImpl: Init cdbc7a4 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 12:40:45.617  3948  3948 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:45.659  3948  3948 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:45.668  3948  3948 D AndroidRuntime: Shutting down VM
+12-11 12:40:49.933  3962  3962 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:49.975  3962  3962 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:49.982  3962  3962 D AndroidRuntime: Shutting down VM
+12-11 12:40:51.078  3972  3972 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:51.124  3972  3972 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:51.134  3972  3972 D AndroidRuntime: Shutting down VM
+12-11 12:40:52.225  3982  3982 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:52.269  3982  3982 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:52.273  3982  3982 D AndroidRuntime: Shutting down VM
+12-11 12:40:53.361  3992  3992 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:53.404  3992  3992 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:53.408  3992  3992 D AndroidRuntime: Shutting down VM
+12-11 12:40:54.497  4002  4002 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:54.539  4002  4002 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:54.544  4002  4002 D AndroidRuntime: Shutting down VM
+12-11 12:40:55.634  4012  4012 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:55.679  4012  4012 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:55.686  4012  4012 D AndroidRuntime: Shutting down VM
+12-11 12:40:56.779  4022  4022 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:56.822  4022  4022 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:56.828  4022  4022 D AndroidRuntime: Shutting down VM
+12-11 12:40:57.919  4032  4032 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:57.961  4032  4032 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:57.966  4032  4032 D AndroidRuntime: Shutting down VM
+12-11 12:40:59.060  4042  4042 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:40:59.104  4042  4042 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:40:59.111  4042  4042 D AndroidRuntime: Shutting down VM
+12-11 12:41:00.206  4052  4052 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:41:00.251  4052  4052 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:41:00.257  4052  4052 D AndroidRuntime: Shutting down VM
+12-11 12:41:01.526  4066  4066 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:41:01.570  4066  4066 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:41:01.576  4066  4066 D AndroidRuntime: Shutting down VM
+12-11 12:41:05.846  4081  4081 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:41:05.887  4081  4081 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:41:05.892  4081  4081 D AndroidRuntime: Shutting down VM
+12-11 12:41:10.154  4095  4095 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:41:10.198  4095  4095 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:41:10.205  4095  4095 D AndroidRuntime: Shutting down VM
+12-11 12:41:10.248  3758  3758 I ExoPlayerImpl: Release cdbc7a4 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui]
+12-11 12:41:11.825  3758  3758 D AndroidRuntime: Shutting down VM
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: FATAL EXCEPTION: main
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: Process: com.parctube.app, PID: 3758
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: java.lang.IllegalArgumentException: Key "VideoaAkMkVFwAoo" was already used. If you are using LazyColumn/Row please make sure you provide a unique key for each item.
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.layout.LayoutNodeSubcompositionsState.subcompose(SubcomposeLayout.kt:453)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.layout.LayoutNodeSubcompositionsState$Scope.subcompose(SubcomposeLayout.kt:895)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.LazyLayoutMeasureScopeImpl.measure-0kLqBqw(LazyLayoutMeasureScope.kt:125)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.LazyListMeasuredItemProvider.getAndMeasure-0kLqBqw(LazyListMeasuredItemProvider.kt:55)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.LazyListMeasuredItemProvider.getAndMeasure-0kLqBqw$default(LazyListMeasuredItemProvider.kt:49)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.LazyListMeasureKt.measureLazyList-x0Ok8Vo(LazyListMeasure.kt:214)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.LazyListKt$rememberLazyListMeasurePolicy$1$1.invoke-0kLqBqw(LazyList.kt:326)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.LazyListKt$rememberLazyListMeasurePolicy$1$1.invoke(LazyList.kt:183)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$3$2$1.invoke-0kLqBqw(LazyLayout.kt:119)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$3$2$1.invoke(LazyLayout.kt:112)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.layout.LayoutNodeSubcompositionsState$createMeasurePolicy$1.measure-3p2s80s(SubcomposeLayout.kt:725)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.InnerNodeCoordinator.measure-BRTryo0(InnerNodeCoordinator.kt:135)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.graphics.SimpleGraphicsLayerModifier.measure-3p2s80s(GraphicsLayerModifier.kt:646)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutModifierNodeCoordinator.measure-BRTryo0(LayoutModifierNodeCoordinator.kt:188)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$performMeasureBlock$1.invoke(LayoutNodeLayoutDelegate.kt:316)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$performMeasureBlock$1.invoke(LayoutNodeLayoutDelegate.kt:315)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.Snapshot$Companion.observe(Snapshot.kt:503)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.SnapshotStateObserver$ObservedScopeMap.observe(SnapshotStateObserver.kt:502)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.SnapshotStateObserver.observeReads(SnapshotStateObserver.kt:258)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.OwnerSnapshotObserver.observeReads$ui_release(OwnerSnapshotObserver.kt:133)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.OwnerSnapshotObserver.observeMeasureSnapshotReads$ui_release(OwnerSnapshotObserver.kt:113)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate.performMeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:1782)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate.access$performMeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:40)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$MeasurePassDelegate.remeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:696)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$MeasurePassDelegate.measure-BRTryo0(LayoutNodeLayoutDelegate.kt:672)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.layout.RowColumnMeasurePolicyKt.measure(RowColumnMeasurePolicy.kt:119)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.layout.RowColumnMeasurePolicyKt.measure$default(RowColumnMeasurePolicy.kt:74)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.layout.ColumnMeasurePolicy.measure-3p2s80s(Column.kt:208)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.InnerNodeCoordinator.measure-BRTryo0(InnerNodeCoordinator.kt:135)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$performMeasureBlock$1.invoke(LayoutNodeLayoutDelegate.kt:316)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$performMeasureBlock$1.invoke(LayoutNodeLayoutDelegate.kt:315)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.Snapshot$Companion.observe(Snapshot.kt:2441)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.SnapshotStateObserver$ObservedScopeMap.observe(SnapshotStateObserver.kt:502)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.runtime.snapshots.SnapshotStateObserver.observeReads(SnapshotStateObserver.kt:258)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.OwnerSnapshotObserver.observeReads$ui_release(OwnerSnapshotObserver.kt:133)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.OwnerSnapshotObserver.observeMeasureSnapshotReads$ui_release(OwnerSnapshotObserver.kt:113)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate.performMeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:1782)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate.access$performMeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:40)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNodeLayoutDelegate$MeasurePassDelegate.remeasure-BRTryo0(LayoutNodeLayoutDelegate.kt:696)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.LayoutNode.remeasure-_Sx5XlM$ui_release(LayoutNode.kt:1222)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.MeasureAndLayoutDelegate.doRemeasure-sdFAvZA(MeasureAndLayoutDelegate.kt:367)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.node.MeasureAndLayoutDelegate.measureAndLayout-0kLqBqw(MeasureAndLayoutDelegate.kt:463)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidComposeView.measureAndLayout-0kLqBqw(AndroidComposeView.android.kt:1280)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.ui.layout.LayoutNodeSubcompositionsState$precompose$2.premeasure-0kLqBqw(SubcomposeLayout.kt:828)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.PrefetchHandleProvider$HandleAndRequestImpl.performMeasure-BRTryo0(LazyLayoutPrefetchState.kt:386)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.PrefetchHandleProvider$HandleAndRequestImpl.execute(LazyLayoutPrefetchState.kt:350)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at androidx.compose.foundation.lazy.layout.AndroidPrefetchScheduler.run(PrefetchScheduler.android.kt:137)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:873)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:193)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:6669)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:493)
+12-11 12:41:11.826  3758  3758 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:858)
+12-11 12:41:14.515  4156  4156 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-11 12:41:14.559  4156  4156 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-11 12:41:14.564  4156  4156 D AndroidRuntime: Shutting down VM
