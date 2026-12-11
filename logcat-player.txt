@@ -1,0 +1,16 @@
+12-11 13:21:47.341  4022  4022 I ExoPlayerImpl: Init bddfb66 [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 13:21:49.401  4022  4022 I PTPLAY  : first frame after 1825 ms, format=1080p · avc
+12-11 13:22:21.527  4857  4857 I ExoPlayerImpl: Init 61d74ec [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28]
+12-11 13:22:23.283  4857  4857 I PTPLAY  : first frame after 1546 ms, format=1080p · avc
+12-11 13:24:26.615  4857  4857 I PTPLAY  : back: close menu
+12-11 13:25:23.712  4857  4857 I PTPLAY  : back: close menu
+12-11 13:25:32.770  4857  4857 I PTPLAY  : back: close menu
+12-11 13:25:46.222  4857  4857 I PTPLAY  : back: hide controls
+12-11 13:25:53.943 10681 10736 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 13:25:53.943 10681 10736 E AndroidRuntime: Process: com.android.tv, PID: 10681
+12-11 13:26:25.966 11915 11945 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-11 13:26:25.966 11915 11945 E AndroidRuntime: Process: com.android.tv, PID: 11915
+12-11 13:26:28.139  4857  4857 I PTPLAY  : back: close up next
+12-11 13:26:44.371  4857  4857 I PTPLAY  : back: hide controls
+12-11 13:26:56.800  4857  4857 I PTPLAY  : back: exit
+12-11 13:26:56.944  4857  4857 I ExoPlayerImpl: Release 61d74ec [AndroidXMedia3/1.5.1] [generic_x86, sdk_google_atv_x86, unknown, 28] [media3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.dash, media3.datasource.okhttp, media3.datasource, media3.extractor]

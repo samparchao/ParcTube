@@ -1,0 +1,35 @@
+== Home (signed out)
+shot 1 home
+== Player with a test stream; controls hide by themselves
+shot 2 player-autohidden
+== Restart with a 60 s auto-hide: screenshots take seconds on this emulator
+== OK pauses (Pause is focused when the player opens)
+shot 3 paused
+shot 4 playing-again
+== Right x11 to the last button (More), then Right wraps to Play
+shot 5 osd-last-control
+shot 6 osd-wrapped-to-play
+== Video format: Play > Previous > Next > Like > Format, OK
+shot 7 format-panel
+== Pick the 720p format (two rows down)
+shot 8 format-picked
+== Format panel again: the picked one is marked and focused; Back closes it, focus back on the Format button
+shot 9 format-panel-again
+shot 10 back-to-format-button
+== Speed: Right from Format, OK, pick 1.5x (two down from 1x)
+shot 11 speed-panel
+shot 12 speed-picked
+== Menu > Video format, then Back steps out one level at a time
+shot 13 more-panel
+shot 14 more-format-subpanel
+shot 15 back1-more-panel
+shot 16 back2-osd
+shot 17 back3-hidden
+== Down shows Up next
+shot 18 up-next-row
+shot 19 up-next-moved
+shot 20 back-closes-up-next
+== Back from hidden controls leaves the video; Home must still work
+shot 21 controls-hidden
+shot 22 exited-to-home
+shot 23 home-still-alive
