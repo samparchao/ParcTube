@@ -10,14 +10,23 @@ import com.parctube.app.data.PlaybackQueue
 import com.parctube.app.data.Settings
 
 class ParcTubeApp : Application(), ImageLoaderFactory {
+    companion object {
+        lateinit var instance: ParcTubeApp
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         CrashReporter.install(this)
         // MediaServiceCore reads its settings and stored accounts through GlobalPreferences;
         // initialising it here also restores the signed-in account.
         GlobalPreferences.instance(this)
         Settings.init(this)
         PlaybackQueue.init(this)
+        // Fetch YouTube's player script and deciphering data now, in the background, so the
+        // first video doesn't wait for it (SmartTube does the same on its splash screen).
+        com.parctube.app.data.YouTubeRepository.warmUp()
     }
 
     /**

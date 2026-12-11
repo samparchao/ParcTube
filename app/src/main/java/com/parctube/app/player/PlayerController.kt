@@ -8,7 +8,10 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Format
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -22,6 +25,7 @@ import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemStoryboard
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import com.parctube.app.data.Chapter
 import com.parctube.app.data.PlaybackQueue
 import com.parctube.app.data.Segment
@@ -64,6 +68,13 @@ data class PlayerUi(
     /** Short message shown briefly on screen (e.g. "Skipped sponsor"). */
     val toast: String? = null,
     val finished: Boolean = false,
+    /** What is playing, e.g. "1080p60 · vp9", for the OSD. */
+    val formatLabel: String? = null,
+    /** How the stream was delivered: "DASH", "HLS", or "Low quality (360p) fallback". */
+    val streamType: String? = null,
+    val likeStatus: Int = 0,
+    val subscribed: Boolean? = null,
+    val publishedDate: String? = null,
 ) {
     val currentChapter: Chapter? get() = chapters.lastOrNull { it.startMs <= positionMs }
 }
@@ -78,7 +89,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setTrackSelector(trackSelector)
-        // The JVC TV has ~0.5 GB free RAM: keep the forward buffer modest.
+        .setBandwidthMeter(bandwidthMeter)
+        // The JVC TV has ~0.5 GB free RAM: keep the forward buffer modest. Start after 1.5 s of media.
         .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 40_000, 1_500, 3_000).build())
         .setSeekBackIncrementMs(10_000)
         .setSeekForwardIncrementMs(10_000)
@@ -86,6 +98,17 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 
     private val dataSource = OkHttpDataSource.Factory(OkHttpManager.instance().client)
         .setUserAgent(DefaultHeaders.APP_USER_AGENT)
+        .setTransferListener(bandwidthMeter)
+
+    companion object {
+        /**
+         * One meter for the app's lifetime, so each video starts from the bandwidth measured on the
+         * last one instead of a cautious default (which is what made adaptive streams start at 360p).
+         */
+        private val bandwidthMeter by lazy {
+            DefaultBandwidthMeter.Builder(com.parctube.app.ParcTubeApp.instance).setInitialBitrateEstimate(12_000_000).build()
+        }
+    }
 
     private val _ui = MutableStateFlow(PlayerUi())
     val ui: StateFlow<PlayerUi> = _ui.asStateFlow()
@@ -106,35 +129,86 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                android.util.Log.w("PTPLAY", "error ${error.errorCodeName}", error)
+                // Expired or refused stream URLs (HTTP 403/410): like SmartTube, try the next YouTube
+                // client once and resume where we were.
+                val http = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE
+                val video = _ui.value.video
+                if (http && video != null && !retriedAfterError) {
+                    retriedAfterError = true
+                    val at = player.currentPosition
+                    runCatching { YouTubeServiceManager.instance().switchNextClientNow() }
+                    play(video, startAtMs = at, isRetry = true)
+                    return
+                }
                 _ui.update { it.copy(loading = false, error = "Playback error: ${error.errorCodeName}\n${error.message ?: ""}") }
+            }
+
+            override fun onTracksChanged(tracks: Tracks) = updateFormatLabel()
+            override fun onVideoSizeChanged(videoSize: VideoSize) = updateFormatLabel()
+
+            override fun onRenderedFirstFrame() {
+                if (startedAt > 0) {
+                    android.util.Log.i("PTPLAY", "first frame after ${System.currentTimeMillis() - startedAt} ms, format=${_ui.value.formatLabel}")
+                    startedAt = 0
+                }
             }
         })
         scope.launch { tick() }
     }
 
+    private var retriedAfterError = false
+    private var startedAt = 0L
+
+    /** Track selection from the settings: preferred height, codec order, fixed or adaptive. */
     private fun applySettings() {
         val s = Settings.current
         trackSelector.parameters = trackSelector.buildUponParameters()
+            .clearOverrides()
             .setMaxVideoSize(s.maxQuality * 16 / 9 + 64, s.maxQuality)
+            .setPreferredVideoMimeTypes(*VideoFormats.preferredMimeTypes(s.videoCodec).toTypedArray())
+            // Fixed format (SmartTube's default): the best track within the limits from the first
+            // segment, instead of starting low and climbing.
+            .setForceHighestSupportedBitrate(!s.adaptiveQuality)
             .setPreferredTextLanguage(s.captionLanguage.ifBlank { null })
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.captionLanguage.isBlank())
             .build()
     }
 
-    fun play(video: Video) {
+    private fun updateFormatLabel() {
+        val f = player.videoFormat ?: selectedVideoFormat()
+        _ui.update { it.copy(formatLabel = f?.let(VideoFormats::shortLabel)) }
+    }
+
+    private fun selectedVideoFormat(): Format? = player.currentTracks.groups
+        .filter { it.type == C.TRACK_TYPE_VIDEO }
+        .firstNotNullOfOrNull { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+
+    /** Videos played before this one in this player session, for the Previous button. */
+    private val history = ArrayDeque<Video>()
+
+    fun play(video: Video, startAtMs: Long? = null, isRetry: Boolean = false, fromHistory: Boolean = false) {
+        _ui.value.video?.takeIf { it.id != video.id && !isRetry && !fromHistory }?.let { history.addLast(it) }
         saveProgress()
         loadJob?.cancel()
         skippedSegment = null
         lastSavedMs = 0
+        if (!isRetry) retriedAfterError = false
+        startedAt = System.currentTimeMillis()
+        val previous = _ui.value
         _ui.value = PlayerUi(
             video = video,
             speed = Settings.speedFor(video.channelId),
-            skipEnabled = _ui.value.skipEnabled,
-            sleepAtMs = _ui.value.sleepAtMs,
+            skipEnabled = previous.skipEnabled,
+            sleepAtMs = previous.sleepAtMs,
+            sleepAfterVideo = previous.sleepAfterVideo,
         )
         player.stop()
+        applySettings()
+        if (video.id.startsWith("test:")) return playTestStream(video)
         loadJob = scope.launch {
-            val info = runCatching { repo.formatInfo(video.id) }.getOrElse {
+            val info = runCatching { repo.playableFormatInfo(video.id) }.getOrElse {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't load video: ${it.message}") }
                 return@launch
             }
@@ -144,13 +218,14 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
             }
             android.util.Log.i("PTFMT", "video=${video.id} dash=${info.containsDashFormats()} sabr=${info.containsSabrFormats()} " +
                 "url=${info.containsUrlFormats()} hls=${info.containsHlsUrl()} dashUrl=${info.containsDashUrl()} live=${info.isLive} " +
-                "adaptive=${info.adaptiveFormats?.size} " + info.adaptiveFormats.orEmpty().take(40).joinToString { "${it.iTag}:${it.qualityLabel}:${it.mimeType?.substringBefore(';')}:${it.formatType}" })
-            val source = runCatching { withContext(Dispatchers.IO) { buildSource(video.id, info) } }.getOrElse {
+                "fetched in ${System.currentTimeMillis() - startedAt} ms, adaptive=${info.adaptiveFormats?.size} " +
+                info.adaptiveFormats.orEmpty().take(40).joinToString { "${it.iTag}:${it.qualityLabel}:${it.mimeType?.substringBefore(';')}:${it.formatType}" })
+            val (source, type) = runCatching { withContext(Dispatchers.IO) { buildSource(video.id, info) } }.getOrElse {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't build the stream: ${it.message}") }
                 return@launch
             }
             val duration = info.mediaDurationMs.takeIf { it > 0 } ?: video.durationMs
-            val resumeMs = if (video.percentWatched in 1..95 && duration > 0) duration * video.percentWatched / 100 else 0L
+            val resumeMs = startAtMs ?: if (video.percentWatched in 1..95 && duration > 0) duration * video.percentWatched / 100 else 0L
             player.setMediaSource(source, resumeMs)
             player.setPlaybackSpeed(_ui.value.speed)
             if (Settings.current.normalizeLoudness && info.volumeLevel > 0f) player.volume = info.volumeLevel.coerceIn(0.05f, 1f)
@@ -166,9 +241,30 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                     ),
                     viewCount = info.viewCount,
                     storyboard = runCatching { info.createStoryboard() }.getOrNull(),
+                    streamType = type,
                 )
             }
+            if (type.startsWith("Low")) showToast("Only a low-quality stream was available for this video")
             launch { loadExtras(video.id) }
+        }
+    }
+
+    /**
+     * `test:<DASH manifest URL>` plays a public test stream through the same player UI. The
+     * emulator tests use it, since YouTube refuses CI machines ("confirm you're not a bot").
+     */
+    private fun playTestStream(video: Video) {
+        val url = video.id.removePrefix("test:")
+        player.setMediaSource(DashMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(url)))
+        player.prepare()
+        player.play()
+        _ui.update {
+            it.copy(
+                video = video.copy(title = video.title.ifBlank { "Test stream" }, channel = "ParcTube test"),
+                streamType = "DASH (test)",
+                chapters = listOf(Chapter("Opening", 0), Chapter("Middle", 120_000), Chapter("Ending", 400_000)),
+                upNext = (1..6).map { n -> Video(id = video.id, title = "Test stream $n", channel = "ParcTube test", durationMs = 734_000) },
+            )
         }
     }
 
@@ -182,6 +278,9 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         _ui.update { s ->
             s.copy(
                 chapters = repo.chapters(meta),
+                likeStatus = meta?.likeStatus ?: 0,
+                subscribed = meta?.let { m -> m.isSubscribed },
+                publishedDate = meta?.publishedDate,
                 upNext = upNext.filter { it.id != videoId }.take(20),
                 video = s.video?.copy(channelId = s.video.channelId ?: meta?.channelId),
             )
@@ -191,7 +290,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun buildSource(videoId: String, info: MediaItemFormatInfo): MediaSource {
+    private fun buildSource(videoId: String, info: MediaItemFormatInfo): Pair<MediaSource, String> {
         val watchUri = Uri.parse("https://www.youtube.com/watch?v=$videoId")
         return when {
             info.containsDashFormats() && !info.isLive -> {
@@ -199,16 +298,17 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 DashMediaSource.Factory(dataSource).createMediaSource(
                     manifest,
                     MediaItem.Builder().setUri(watchUri).setMediaId(videoId).setMimeType(MimeTypes.APPLICATION_MPD).build(),
-                )
+                ) to "DASH"
             }
             info.isLive && info.containsHlsUrl() ->
-                HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.hlsManifestUrl))
+                HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.hlsManifestUrl)) to "HLS (live)"
             info.containsDashUrl() ->
-                DashMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.dashManifestUrl))
+                DashMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.dashManifestUrl)) to "DASH"
             info.containsHlsUrl() ->
-                HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.hlsManifestUrl))
+                HlsMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.hlsManifestUrl)) to "HLS"
             info.containsUrlFormats() ->
-                ProgressiveMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.createUrlList().first()))
+                ProgressiveMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(info.createUrlList().first())) to
+                    "Low quality (360p) fallback"
             else -> error("No playable stream (format not supported yet)")
         }
     }
@@ -302,27 +402,84 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         it.copy(sleepAtMs = minutes?.let { m -> System.currentTimeMillis() + m * 60_000L }, sleepAfterVideo = afterVideo)
     }
 
-    fun qualityOptions(): List<TrackOption> {
+    /**
+     * Every video format of the current stream, like SmartTube's "Video formats" list, with
+     * "Auto" on top. Picking one also makes its height and codec the default for later videos.
+     */
+    fun formatOptions(): List<TrackOption> {
         val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
         val overridden = player.trackSelectionParameters.overrides.keys.any { o -> groups.any { it.mediaTrackGroup == o } }
-        val heights = groups.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g.getTrackFormat(it).height } }
-            .filter { it > 0 }.distinct().sortedDescending()
-        val playing = groups.firstNotNullOfOrNull { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
-        val auto = TrackOption("Auto (up to ${Settings.current.maxQuality}p)", !overridden) {
+        val s = Settings.current
+        val autoLabel = if (s.adaptiveQuality) "Auto (adaptive, up to ${s.maxQuality}p)" else "Auto (best up to ${s.maxQuality}p)"
+        val auto = TrackOption(autoLabel, !overridden) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO).build()
         }
-        return listOf(auto) + heights.map { h ->
-            val fps = playing?.takeIf { it.height == h }?.frameRate?.takeIf { it > 0 }?.let { " · ${it.toInt()} fps" } ?: ""
-            TrackOption("${h}p$fps", overridden && playing?.height == h) { selectHeight(groups, h) }
+        data class Entry(val group: Tracks.Group, val index: Int, val format: Format)
+        val entries = groups.flatMap { g ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { Entry(g, it, g.getTrackFormat(it)) }
+        }.sortedWith(
+            compareByDescending<Entry> { minOf(it.format.height, it.format.width) }
+                .thenByDescending { it.format.frameRate }
+                .thenByDescending { it.format.bitrate },
+        )
+        return listOf(auto) + entries.map { e ->
+            TrackOption(VideoFormats.label(e.format), overridden && e.group.isTrackSelected(e.index)) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(TrackSelectionOverride(e.group.mediaTrackGroup, e.index))
+                    .build()
+                val height = minOf(e.format.height, e.format.width)
+                Settings.update { it.copy(maxQuality = height, videoCodec = VideoFormats.codecSetting(e.format)) }
+            }
         }
     }
 
-    private fun selectHeight(groups: List<Tracks.Group>, height: Int) {
-        val group = groups.firstOrNull { g -> (0 until g.length).any { g.getTrackFormat(it).height == height } } ?: return
-        val indices = (0 until group.length).filter { group.getTrackFormat(it).height == height && group.isTrackSupported(it) }
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, indices))
-            .build()
+    /** Audio tracks (languages / qualities) when the stream has more than one. */
+    fun audioOptions(): List<TrackOption> {
+        val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        return groups.flatMap { g ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+                val f = g.getTrackFormat(i)
+                val kbps = listOf(f.averageBitrate, f.bitrate).firstOrNull { it > 0 }?.let { " · ${it / 1000} kbps" } ?: ""
+                val codec = f.codecs?.substringBefore('.') ?: f.sampleMimeType?.substringAfter('/') ?: ""
+                val name = f.label ?: f.language?.let { java.util.Locale.forLanguageTag(it).displayName } ?: "Audio"
+                TrackOption("$name · $codec$kbps", g.isTrackSelected(i)) {
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+                        .build()
+                }
+            }
+        }
+    }
+
+    fun toggleLike() {
+        val v = _ui.value.video ?: return
+        val liked = _ui.value.likeStatus == 1
+        _ui.update { it.copy(likeStatus = if (liked) 0 else 1) }
+        scope.launch {
+            runCatching { repo.setLike(v, !liked) }.onFailure {
+                _ui.update { s -> s.copy(likeStatus = if (liked) 1 else 0) }
+                showToast("Couldn't update the like (sign in first)")
+            }
+        }
+    }
+
+    fun toggleSubscribe() {
+        val id = _ui.value.video?.channelId ?: return
+        val subscribed = _ui.value.subscribed == true
+        _ui.update { it.copy(subscribed = !subscribed) }
+        scope.launch {
+            runCatching { repo.setSubscribed(id, !subscribed) }
+                .onSuccess { showToast(if (subscribed) "Unsubscribed" else "Subscribed") }
+                .onFailure {
+                    _ui.update { s -> s.copy(subscribed = subscribed) }
+                    showToast("Couldn't change the subscription (sign in first)")
+                }
+        }
+    }
+
+    /** Restart, or the previous video when already near the start (like a media remote). */
+    fun restartOrPrevious() {
+        if (player.currentPosition > 5_000 || history.isEmpty()) seekTo(0) else play(history.removeLast(), fromHistory = true)
     }
 
     fun captionOptions(): List<TrackOption> {

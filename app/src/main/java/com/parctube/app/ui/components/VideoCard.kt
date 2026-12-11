@@ -47,7 +47,9 @@ import coil.request.ImageRequest
 import com.parctube.app.data.ItemKind
 import com.parctube.app.data.PlaybackQueue
 import com.parctube.app.data.Shelf
+import com.parctube.app.data.Settings
 import com.parctube.app.data.Video
+import com.parctube.app.data.YouTubeRepository
 import com.parctube.app.ui.theme.Parc
 
 private val CardShape = RoundedCornerShape(12.dp)
@@ -78,7 +80,10 @@ fun VideoCard(
                 .aspectRatio(if (isChannel) 1f else 16f / 9f)
                 .onFocusChanged {
                     focused = it.isFocused
-                    if (it.isFocused) onFocused()
+                    if (it.isFocused) {
+                        onFocused()
+                        if (video.kind == ItemKind.Video && !video.isLive && Settings.current.preloadOnFocus) YouTubeRepository.prefetch(video.id)
+                    }
                 },
             shape = ClickableSurfaceDefaults.shape(shape),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),

@@ -8,7 +8,14 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemStoryboard
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,6 +141,61 @@ object YouTubeRepository {
 
     suspend fun formatInfo(videoId: String): MediaItemFormatInfo? = io {
         items.getFormatInfoObserve(videoId).awaitFirstOrNull()
+    }
+
+    /**
+     * Stream info that Media3 can play in high quality. YouTube now answers some clients with
+     * SABR-only streams (no per-format URLs), which only SmartTube's own player fork can play; for
+     * those the only other option was the 360p progressive file. Like SmartTube's error fixer, ask
+     * the next YouTube client instead (a few tries); the library remembers the client that worked,
+     * so later videos start on it directly.
+     */
+    suspend fun playableFormatInfo(videoId: String): MediaItemFormatInfo? = io {
+        var info = items.getFormatInfoObserve(videoId).awaitFirstOrNull()
+        var tries = 0
+        while (info != null && !info.isLive && !info.isUnplayable && !info.containsDashFormats() && !info.containsDashUrl() &&
+            !info.containsHlsUrl() && tries < 4
+        ) {
+            tries++
+            android.util.Log.i("PTFMT", "no DASH/HLS for $videoId (sabr=${info.containsSabrFormats()}), trying the next client ($tries)")
+            runCatching { service.switchNextClientNow() }
+            val next = withTimeoutOrNull(10_000) { items.getFormatInfoObserve(videoId).awaitFirstOrNull() } ?: break
+            info = next
+        }
+        info
+    }
+
+    /** Loads the player's YouTube data (player script, deciphering) ahead of the first video. */
+    fun warmUp() {
+        runCatching { service.warmUpCacheIfNeeded() }
+    }
+
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var prefetchJob: Job? = null
+
+    /**
+     * Called when a video card gains focus: if it stays focused, fetch its streams so pressing OK
+     * starts playback without that round trip. The library caches the last fetched video.
+     */
+    fun prefetch(videoId: String) {
+        prefetchJob?.cancel()
+        prefetchJob = prefetchScope.launch {
+            delay(1_200)
+            runCatching { playableFormatInfo(videoId) }
+        }
+    }
+
+    fun cancelPrefetch() {
+        prefetchJob?.cancel()
+    }
+
+    suspend fun setLike(video: com.parctube.app.data.Video, like: Boolean) {
+        val item = video.source ?: YouTubeMediaItem().apply { setVideoId(video.id) }
+        io { (if (like) items.setLikeObserve(item) else items.removeLikeObserve(item)).awaitFirstOrNull() }
+    }
+
+    suspend fun setSubscribed(channelId: String, subscribe: Boolean) {
+        io { (if (subscribe) items.subscribeObserve(channelId) else items.unsubscribeObserve(channelId)).awaitFirstOrNull() }
     }
 
     suspend fun metadata(videoId: String): MediaItemMetadata? = io {

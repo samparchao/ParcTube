@@ -11,7 +11,14 @@ import org.json.JSONObject
 /** App settings in SharedPreferences, exposed as a StateFlow so screens recompose on change. */
 object Settings {
     data class Values(
-        val maxQuality: Int = 2160,
+        /** Preferred video height. The player picks the best format at or below it. */
+        val maxQuality: Int = 1080,
+        /** "auto" (best hardware codec), "av1", "vp9" or "avc". */
+        val videoCodec: String = "auto",
+        /** false: one fixed format, like SmartTube (sharp from the first frame). true: adaptive bitrate. */
+        val adaptiveQuality: Boolean = false,
+        /** Fetch a video's streams while its card is focused, so it starts faster. */
+        val preloadOnFocus: Boolean = true,
         val autoplay: Boolean = true,
         val hideShorts: Boolean = true,
         val skipCategories: Set<String> = DEFAULT_SKIP,
@@ -48,7 +55,11 @@ object Settings {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("parctube_settings", Context.MODE_PRIVATE)
         _values.value = Values(
-            maxQuality = prefs.getInt("maxQuality", 2160),
+            // "quality" replaced "maxQuality" (default 2160, adaptive) in 0.3.
+            maxQuality = prefs.getInt("quality", 1080),
+            videoCodec = prefs.getString("videoCodec", "auto")!!,
+            adaptiveQuality = prefs.getBoolean("adaptiveQuality", false),
+            preloadOnFocus = prefs.getBoolean("preloadOnFocus", true),
             autoplay = prefs.getBoolean("autoplay", true),
             hideShorts = prefs.getBoolean("hideShorts", true),
             skipCategories = prefs.getStringSet("skipCategories", DEFAULT_SKIP)!!.toSet(),
@@ -67,7 +78,10 @@ object Settings {
         val v = transform(_values.value)
         _values.value = v
         prefs.edit()
-            .putInt("maxQuality", v.maxQuality)
+            .putInt("quality", v.maxQuality)
+            .putString("videoCodec", v.videoCodec)
+            .putBoolean("adaptiveQuality", v.adaptiveQuality)
+            .putBoolean("preloadOnFocus", v.preloadOnFocus)
             .putBoolean("autoplay", v.autoplay)
             .putBoolean("hideShorts", v.hideShorts)
             .putStringSet("skipCategories", v.skipCategories)

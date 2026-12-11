@@ -89,10 +89,28 @@ fun SettingsScreen(onAccount: () -> Unit, onDeviceInfo: () -> Unit) {
         item { Header("Playback") }
         item {
             val options = listOf(2160, 1440, 1080, 720, 480)
-            Row("Maximum quality", "${v.maxQuality}p · press OK to change", onClick = {
+            Row("Video quality", "${v.maxQuality}p, or the best below it · press OK to change", onClick = {
                 val next = options[(options.indexOf(v.maxQuality) + 1).mod(options.size)]
                 Settings.update { it.copy(maxQuality = next) }
             })
+        }
+        item {
+            val options = listOf("auto", "vp9", "avc", "av1")
+            val label = mapOf("auto" to "Auto (best your TV decodes in hardware)", "vp9" to "VP9", "avc" to "AVC (H.264)", "av1" to "AV1")
+            Row("Video codec", "${label[v.videoCodec] ?: v.videoCodec} · press OK to change", onClick = {
+                val next = options[(options.indexOf(v.videoCodec) + 1).mod(options.size)]
+                Settings.update { it.copy(videoCodec = next) }
+            })
+        }
+        item {
+            Toggle("Adaptive quality", v.adaptiveQuality, "Off: one sharp format from the first frame. On: drops quality on slow networks") { on ->
+                Settings.update { it.copy(adaptiveQuality = on) }
+            }
+        }
+        item {
+            Toggle("Preload videos while browsing", v.preloadOnFocus, "Fetches a video's streams when its card stays focused, so it starts sooner") { on ->
+                Settings.update { it.copy(preloadOnFocus = on) }
+            }
         }
         item { Toggle("Autoplay next video", v.autoplay) { on -> Settings.update { it.copy(autoplay = on) } } }
         item { Toggle("Normalize loudness", v.normalizeLoudness) { on -> Settings.update { it.copy(normalizeLoudness = on) } } }
