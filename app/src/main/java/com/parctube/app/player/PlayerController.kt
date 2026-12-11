@@ -418,7 +418,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
         val entries = groups.flatMap { g ->
             (0 until g.length).filter { g.isTrackSupported(it) }.map { Entry(g, it, g.getTrackFormat(it)) }
         }.sortedWith(
-            compareByDescending<Entry> { minOf(it.format.height, it.format.width) }
+            compareByDescending<Entry> { VideoFormats.qualityOf(it.format) }
                 .thenByDescending { it.format.frameRate }
                 .thenByDescending { it.format.bitrate },
         )
@@ -427,7 +427,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setOverrideForType(TrackSelectionOverride(e.group.mediaTrackGroup, e.index))
                     .build()
-                val height = minOf(e.format.height, e.format.width)
+                val height = VideoFormats.qualityOf(e.format)
                 Settings.update { it.copy(maxQuality = height, videoCodec = VideoFormats.codecSetting(e.format)) }
             }
         }

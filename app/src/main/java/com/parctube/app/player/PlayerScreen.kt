@@ -561,7 +561,7 @@ private fun RelatedRow(videos: List<Video>, first: FocusRequester, up: FocusRequ
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Up next", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-            itemsIndexed(videos, key = { _, v -> v.id }) { i, v ->
+            itemsIndexed(videos, key = { i, v -> "$i:${v.id}" }) { i, v ->
                 Surface(
                     onClick = { onPlay(v) },
                     modifier = Modifier.width(168.dp)

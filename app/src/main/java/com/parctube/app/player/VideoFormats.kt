@@ -61,9 +61,31 @@ object VideoFormats {
         else -> "auto"
     }
 
+    /**
+     * The quality name YouTube would use: a 1920x800 film is "1080p", a 1080x1920 Short too.
+     */
+    fun qualityOf(format: Format): Int {
+        val w = format.width
+        val h = format.height
+        if (w <= 0 || h <= 0) return maxOf(h, 0)
+        val long = maxOf(w, h)
+        val byLongSide = when {
+            long >= 7680 -> 4320
+            long >= 3840 -> 2160
+            long >= 2560 -> 1440
+            long >= 1920 -> 1080
+            long >= 1280 -> 720
+            long >= 854 -> 480
+            long >= 640 -> 360
+            long >= 426 -> 240
+            else -> 144
+        }
+        return maxOf(minOf(w, h), byLongSide)
+    }
+
     /** "(2K) 1440p, 25fps, 8.76Mbps, vp9", as in SmartTube's format list. */
     fun label(format: Format): String {
-        val h = minOf(format.height, format.width).takeIf { it > 0 } ?: format.height
+        val h = qualityOf(format)
         val tag = when {
             h >= 4320 -> "(8K) "
             h >= 2160 -> "(4K) "
@@ -79,7 +101,7 @@ object VideoFormats {
 
     /** Short form for the OSD, e.g. "1080p60 · vp9". */
     fun shortLabel(format: Format): String {
-        val h = minOf(format.height, format.width).takeIf { it > 0 } ?: format.height
+        val h = qualityOf(format)
         val fps = format.frameRate.takeIf { it > 30.5f }?.let { Math.round(it).toString() } ?: ""
         return "${h}p$fps · ${codecName(format)}"
     }
