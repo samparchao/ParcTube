@@ -142,6 +142,9 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
                 _ui.update { it.copy(loading = false, error = info?.playabilityReason ?: "This video can't be played") }
                 return@launch
             }
+            android.util.Log.i("PTFMT", "video=${video.id} dash=${info.containsDashFormats()} sabr=${info.containsSabrFormats()} " +
+                "url=${info.containsUrlFormats()} hls=${info.containsHlsUrl()} dashUrl=${info.containsDashUrl()} live=${info.isLive} " +
+                "adaptive=${info.adaptiveFormats?.size} " + info.adaptiveFormats.orEmpty().take(40).joinToString { "${it.iTag}:${it.qualityLabel}:${it.mimeType?.substringBefore(';')}:${it.formatType}" })
             val source = runCatching { withContext(Dispatchers.IO) { buildSource(video.id, info) } }.getOrElse {
                 _ui.update { s -> s.copy(loading = false, error = "Couldn't build the stream: ${it.message}") }
                 return@launch

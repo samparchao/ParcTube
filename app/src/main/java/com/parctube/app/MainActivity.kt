@@ -93,12 +93,15 @@ sealed interface Route {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ParcTheme { App(onExit = ::finish) } }
+        // `adb shell am start -n com.parctube.app/.MainActivity -e video <id>` opens a video
+        // directly (used by the emulator tests).
+        val startVideo = intent?.getStringExtra("video")
+        setContent { ParcTheme { App(startVideo = startVideo, onExit = ::finish) } }
     }
 }
 
 @Composable
-private fun App(onExit: () -> Unit) {
+private fun App(startVideo: String? = null, onExit: () -> Unit) {
     val context = LocalContext.current
     var crash by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
     crash?.let { report ->
@@ -108,7 +111,11 @@ private fun App(onExit: () -> Unit) {
 
     LaunchedEffect(Unit) { if (Settings.current.checkUpdates) Updater.check() }
 
-    val stack = remember { mutableStateListOf<Route>(Route.Main(Tab.Home)) }
+    val stack = remember {
+        mutableStateListOf<Route>(Route.Main(Tab.Home)).apply {
+            if (startVideo != null) add(Route.Player(Video(id = startVideo, title = "", channel = "")))
+        }
+    }
     val saveable = rememberSaveableStateHolder()
     fun push(route: Route) { stack.add(route) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onExit() }
