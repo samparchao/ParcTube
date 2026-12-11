@@ -177,15 +177,16 @@ fun PlayerScreen(video: Video, onExit: () -> Unit, onOpenChannel: (String, Strin
 
     fun back() {
         lastInput = System.currentTimeMillis()
-        when {
-            panel != null -> panel = panel?.parent
-            relatedOpen -> relatedOpen = false
-            seekMs != null -> seekMs = null
-            osd && ui.error == null -> { osd = false; returnTo = Control.Play }
+        val action = when {
+            panel != null -> { panel = panel?.parent; "close menu" }
+            relatedOpen -> { relatedOpen = false; "close up next" }
+            seekMs != null -> { seekMs = null; "cancel seek" }
+            osd && ui.error == null -> { osd = false; returnTo = Control.Play; "hide controls" }
             // The controls hid themselves a moment ago: this Back was meant for them, not the video.
-            System.currentTimeMillis() - autoHiddenAt < 2_000 -> autoHiddenAt = 0
-            else -> onExit()
+            System.currentTimeMillis() - autoHiddenAt < 3_000 -> { autoHiddenAt = 0; "ignored after auto-hide" }
+            else -> { onExit(); "exit" }
         }
+        android.util.Log.i("PTPLAY", "back: $action")
     }
     // Fallback for when nothing in the player has focus.
     BackHandler(onBack = ::back)
@@ -368,7 +369,7 @@ private fun Osd(
             val meta = listOfNotNull(video.channel.ifBlank { null }, ui.viewCount, ui.publishedDate).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, fontSize = 13.sp, color = Parc.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 32.dp), horizontalAlignment = Alignment.End) {
+        if (!panelOpen) Column(Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 32.dp), horizontalAlignment = Alignment.End) {
             val now = System.currentTimeMillis()
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             Text(fmt.format(Date(now)), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
